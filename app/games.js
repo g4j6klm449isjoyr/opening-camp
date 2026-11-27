@@ -53,7 +53,7 @@ export async function renderGames(view, ctx) {
   let index = [];
   try { index = await getJSON("data/reviews/index.json", { cache: "no-cache" }); } catch { /* none yet */ }
   let latest = null;
-  try {
+  if (!window.OC_ARTIFACT) try {
     const g = await getJSON(`https://lichess.org/api/user/${USER}/current-game?moves=true&opening=true`, { headers: { Accept: "application/json" } });
     if (g?.id && !index.some((s) => s.id === g.id)) latest = g;
   } catch { /* offline: list still works */ }
@@ -92,7 +92,8 @@ export async function renderGames(view, ctx) {
         <div><div class="fig-n">${onPlan}/${recent.length}</div><div class="fig-l">recent games on plan</div></div>
         <div><div class="fig-n">${index.length}</div><div class="fig-l">games reviewed</div></div></div>` : ""}
       ${live}
-      <form class="paste" id="paste"><label for="paste-in" class="small">Review any Lichess game</label>
+      ${window.OC_ARTIFACT ? `<p class="small">This copy can't reach Lichess. For your newest games and pasting game links, use the <a href="https://g4j6klm449isjoyr.github.io/opening-camp/app/#games">full app</a>.</p>` : ""}
+      <form class="paste" id="paste" ${window.OC_ARTIFACT ? "hidden" : ""}><label for="paste-in" class="small">Review any Lichess game</label>
         <div><input id="paste-in" inputmode="url" placeholder="Paste a game link or ID" autocomplete="off"><button class="btn">Open</button></div></form>
     </section>
     <section><div class="glist">${checked.map(card).join("") || `<p class="lede">No reviews yet. They appear here after your next game.</p>`}</div></section>

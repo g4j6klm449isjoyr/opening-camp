@@ -1,0 +1,29 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Opening Camp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="vendor/chessground.base.css">
+<link rel="stylesheet" href="vendor/chessground.brown.css">
+<link rel="stylesheet" href="vendor/chessground.cburnett.css">
+<link rel="stylesheet" href="styles.css">
+
+<header class="top">
+  <div class="top-in">
+    <span class="brand">Opening Camp</span>
+    <span class="who" id="who"></span>
+  </div>
+</header>
+
+<main id="view" aria-live="polite">
+  <p class="loading">Loading your games…</p>
+</main>
+
+<nav class="tabs" aria-label="Sections">
+  <a href="#report" data-tab="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Report</span></a>
+  <a href="#games" data-tab="games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 12h16M12 4v16"/></svg><span>Games</span></a>
+  <a href="#train" data-tab="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20h8M9 20l1-6-3-3 2-7h6l2 7-3 3 1 6"/></svg><span>Practice</span></a>
+  <a href="#decide" data-tab="decide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16l-7-4-7 4z"/></svg><span>Repertoire</span></a>
+</nav>
+
+<script>window.OC_ARTIFACT = true;</script>
+<script type="module" src="app.js"></script>
