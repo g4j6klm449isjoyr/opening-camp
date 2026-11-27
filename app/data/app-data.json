@@ -1,0 +1,1303 @@
+{
+ "user": "hawkmelee",
+ "generated": "2026-11-27",
+ "range": [
+  "2021-07-25",
+  "2026-11-21"
+ ],
+ "overall": {
+  "games": 993,
+  "win12": 47.7,
+  "avg_loss": 4.41,
+  "inacc_pg": 1.48,
+  "mistake_pg": 0.61,
+  "blunder_pg": 0.86,
+  "score": 50.3,
+  "expected": 49.8,
+  "grade": "D"
+ },
+ "by_color": {
+  "White": {
+   "games": 496,
+   "win12": 51.3,
+   "avg_loss": 4.24,
+   "inacc_pg": 1.43,
+   "mistake_pg": 0.6,
+   "blunder_pg": 0.79,
+   "score": 51.9,
+   "expected": 49.5,
+   "grade": "D"
+  },
+  "Black": {
+   "games": 497,
+   "win12": 44.1,
+   "avg_loss": 4.58,
+   "inacc_pg": 1.54,
+   "mistake_pg": 0.61,
+   "blunder_pg": 0.92,
+   "score": 48.7,
+   "expected": 50.1,
+   "grade": "F"
+  }
+ },
+ "openings": [
+  {
+   "color": "White",
+   "opening": "Nimzo-Larsen Attack",
+   "games": 299,
+   "win12": 51.6,
+   "avg_loss": 4.56,
+   "inacc_pg": 1.52,
+   "mistake_pg": 0.66,
+   "blunder_pg": 0.88,
+   "score": 51.0,
+   "expected": 49.8,
+   "grade": "D"
+  },
+  {
+   "color": "Black",
+   "opening": "Sicilian Defense",
+   "games": 135,
+   "win12": 46.8,
+   "avg_loss": 3.56,
+   "inacc_pg": 1.35,
+   "mistake_pg": 0.47,
+   "blunder_pg": 0.63,
+   "score": 50.4,
+   "expected": 51.5,
+   "grade": "F"
+  },
+  {
+   "color": "Black",
+   "opening": "Alekhine Defense",
+   "games": 133,
+   "win12": 41.9,
+   "avg_loss": 5.47,
+   "inacc_pg": 1.52,
+   "mistake_pg": 0.72,
+   "blunder_pg": 1.21,
+   "score": 45.9,
+   "expected": 50.4,
+   "grade": "F"
+  },
+  {
+   "color": "White",
+   "opening": "Van't Kruijs Opening",
+   "games": 87,
+   "win12": 45.9,
+   "avg_loss": 4.36,
+   "inacc_pg": 1.31,
+   "mistake_pg": 0.68,
+   "blunder_pg": 0.83,
+   "score": 51.1,
+   "expected": 47.9,
+   "grade": "F"
+  },
+  {
+   "color": "Black",
+   "opening": "Indian Defense",
+   "games": 37,
+   "win12": 45.5,
+   "avg_loss": 5.36,
+   "inacc_pg": 1.68,
+   "mistake_pg": 0.73,
+   "blunder_pg": 1.05,
+   "score": 59.5,
+   "expected": 50.9,
+   "grade": "F"
+  },
+  {
+   "color": "Black",
+   "opening": "Zukertort Opening",
+   "games": 34,
+   "win12": 55.4,
+   "avg_loss": 4.82,
+   "inacc_pg": 1.41,
+   "mistake_pg": 0.5,
+   "blunder_pg": 0.94,
+   "score": 41.2,
+   "expected": 48.9,
+   "grade": "C"
+  },
+  {
+   "color": "White",
+   "opening": "Queen's Gambit Declined",
+   "games": 29,
+   "win12": 55.1,
+   "avg_loss": 2.6,
+   "inacc_pg": 0.93,
+   "mistake_pg": 0.38,
+   "blunder_pg": 0.34,
+   "score": 53.4,
+   "expected": 51.0,
+   "grade": "B"
+  },
+  {
+   "color": "Black",
+   "opening": "Queen's Pawn Game",
+   "games": 27,
+   "win12": 50.5,
+   "avg_loss": 3.68,
+   "inacc_pg": 0.85,
+   "mistake_pg": 0.41,
+   "blunder_pg": 0.78,
+   "score": 50.0,
+   "expected": 46.9,
+   "grade": "D"
+  },
+  {
+   "color": "Black",
+   "opening": "English Opening",
+   "games": 17,
+   "win12": 31.1,
+   "avg_loss": 4.32,
+   "inacc_pg": 2.0,
+   "mistake_pg": 0.47,
+   "blunder_pg": 0.71,
+   "score": 41.2,
+   "expected": 50.4,
+   "grade": "F"
+  },
+  {
+   "color": "Black",
+   "opening": "Benoni Defense",
+   "games": 17,
+   "win12": 34.8,
+   "avg_loss": 5.55,
+   "inacc_pg": 3.18,
+   "mistake_pg": 1.12,
+   "blunder_pg": 1.18,
+   "score": 41.2,
+   "expected": 48.4,
+   "grade": "F"
+  },
+  {
+   "color": "Black",
+   "opening": "Modern Defense",
+   "games": 16,
+   "win12": 48.3,
+   "avg_loss": 4.87,
+   "inacc_pg": 2.0,
+   "mistake_pg": 0.62,
+   "blunder_pg": 1.0,
+   "score": 59.4,
+   "expected": 50.9,
+   "grade": "D"
+  },
+  {
+   "color": "Black",
+   "opening": "Hungarian Opening",
+   "games": 11,
+   "win12": 41.2,
+   "avg_loss": 3.49,
+   "inacc_pg": 1.18,
+   "mistake_pg": 0.73,
+   "blunder_pg": 0.64,
+   "score": 36.4,
+   "expected": 46.1,
+   "grade": "F"
+  },
+  {
+   "color": "White",
+   "opening": "Van Geet Opening",
+   "games": 10,
+   "win12": 59.0,
+   "avg_loss": 5.08,
+   "inacc_pg": 2.7,
+   "mistake_pg": 0.9,
+   "blunder_pg": 0.5,
+   "score": 50.0,
+   "expected": 50.5,
+   "grade": "B"
+  },
+  {
+   "color": "White",
+   "opening": "Queen's Pawn Game",
+   "games": 9,
+   "win12": 61.9,
+   "avg_loss": 3.11,
+   "inacc_pg": 1.11,
+   "mistake_pg": 0.22,
+   "blunder_pg": 0.67,
+   "score": 77.8,
+   "expected": 49.1,
+   "grade": "B"
+  },
+  {
+   "color": "White",
+   "opening": "Queen's Gambit Accepted",
+   "games": 9,
+   "win12": 54.7,
+   "avg_loss": 2.73,
+   "inacc_pg": 1.22,
+   "mistake_pg": 0.33,
+   "blunder_pg": 0.56,
+   "score": 66.7,
+   "expected": 53.0,
+   "grade": "C"
+  },
+  {
+   "color": "White",
+   "opening": "Slav Defense",
+   "games": 7,
+   "win12": 62.9,
+   "avg_loss": 2.22,
+   "inacc_pg": 0.71,
+   "mistake_pg": 0.0,
+   "blunder_pg": 0.43,
+   "score": 71.4,
+   "expected": 52.6,
+   "grade": "B"
+  },
+  {
+   "color": "Black",
+   "opening": "Van't Kruijs Opening",
+   "games": 7,
+   "win12": 58.0,
+   "avg_loss": 3.63,
+   "inacc_pg": 1.57,
+   "mistake_pg": 0.57,
+   "blunder_pg": 0.57,
+   "score": 57.1,
+   "expected": 49.2,
+   "grade": "C"
+  },
+  {
+   "color": "White",
+   "opening": "Benoni Defense",
+   "games": 5,
+   "win12": 48.0,
+   "avg_loss": 4.33,
+   "inacc_pg": 1.6,
+   "mistake_pg": 1.0,
+   "blunder_pg": 0.8,
+   "score": 20.0,
+   "expected": 57.9,
+   "grade": "D"
+  },
+  {
+   "color": "White",
+   "opening": "Indian Defense",
+   "games": 5,
+   "win12": 35.3,
+   "avg_loss": 5.29,
+   "inacc_pg": 1.8,
+   "mistake_pg": 0.4,
+   "blunder_pg": 1.0,
+   "score": 20.0,
+   "expected": 48.8,
+   "grade": "F"
+  },
+  {
+   "color": "White",
+   "opening": "King's Indian Defense",
+   "games": 5,
+   "win12": 48.6,
+   "avg_loss": 2.28,
+   "inacc_pg": 0.8,
+   "mistake_pg": 0.6,
+   "blunder_pg": 0.2,
+   "score": 60.0,
+   "expected": 56.4,
+   "grade": "C"
+  },
+  {
+   "color": "White",
+   "opening": "Englund Gambit",
+   "games": 5,
+   "win12": 57.7,
+   "avg_loss": 3.69,
+   "inacc_pg": 1.8,
+   "mistake_pg": 0.4,
+   "blunder_pg": 0.4,
+   "score": 60.0,
+   "expected": 50.4,
+   "grade": "C"
+  },
+  {
+   "color": "Black",
+   "opening": "King's Indian Defense",
+   "games": 5,
+   "win12": 41.9,
+   "avg_loss": 3.3,
+   "inacc_pg": 1.6,
+   "mistake_pg": 0.0,
+   "blunder_pg": 0.6,
+   "score": 60.0,
+   "expected": 53.5,
+   "grade": "F"
+  }
+ ],
+ "errors": [
+  {
+   "count": 10,
+   "loss": 137.5,
+   "games": [
+    "ShgTlery",
+    "bYP3VBAr",
+    "U9Hlpk8j",
+    "BIinZUFY",
+    "q3ugo7ao",
+    "DEehO451",
+    "En3Zcr5d",
+    "JZrXnLXj",
+    "iJzp7Fs8",
+    "0oSr7K1y"
+   ],
+   "best": "d4",
+   "fen": "r1bqkbnr/ppp1pppp/2n5/3p4/8/1P6/PBPPPPPP/RN1QKBNR w KQkq - 2 3",
+   "played": "c4",
+   "ply": 4,
+   "opening": "Nimzo-Larsen Attack: Classical Variation",
+   "played_uci": "c2c4",
+   "best_uci": "d2d4",
+   "color": "white",
+   "move_label": "3."
+  },
+  {
+   "count": 5,
+   "loss": 59.89999999999999,
+   "games": [
+    "HGOofp1X",
+    "zws46H4A",
+    "729QrOa9",
+    "bx1NqW5h",
+    "2LqAASnW"
+   ],
+   "best": "e5",
+   "fen": "rnbqkb1r/ppp1pppp/3p1n2/8/3PP3/2N5/PPP2PPP/R1BQKBNR b KQkq - 0 3",
+   "played": "c5",
+   "ply": 5,
+   "opening": "Alekhine Defense",
+   "played_uci": "c7c5",
+   "best_uci": "e7e5",
+   "color": "black",
+   "move_label": "3..."
+  },
+  {
+   "count": 4,
+   "loss": 72.2,
+   "games": [
+    "exwbQCh4",
+    "8lcYUZsd",
+    "bdZc8Xyl",
+    "gU4TzHY9"
+   ],
+   "best": "Bxe5",
+   "fen": "rnbqkbnr/ppp2ppp/8/3pp3/8/1P6/PBPPPPPP/RN1QKBNR w KQkq - 0 3",
+   "played": "c4",
+   "ply": 4,
+   "opening": "Nimzo-Larsen Attack: Modern Variation",
+   "played_uci": "c2c4",
+   "best_uci": "b2e5",
+   "color": "white",
+   "move_label": "3."
+  },
+  {
+   "count": 4,
+   "loss": 42.4,
+   "games": [
+    "VW1SHMi8",
+    "Gu1t6cTi",
+    "yCjfYHZ9",
+    "793iS9w2"
+   ],
+   "best": "Bb5",
+   "fen": "r1bqkbnr/ppp2ppp/2n5/3pp3/8/1P2P3/PBPP1PPP/RN1QKBNR w KQkq - 2 4",
+   "played": "c4",
+   "ply": 6,
+   "opening": "Van't Kruijs Opening",
+   "played_uci": "c2c4",
+   "best_uci": "f1b5",
+   "color": "white",
+   "move_label": "4."
+  },
+  {
+   "count": 3,
+   "loss": 33.3,
+   "games": [
+    "VgZh99jE",
+    "8Sso6REB",
+    "Bf7NkJBq"
+   ],
+   "best": "e3",
+   "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2P5/1P6/PB1PPPPP/RN1QKBNR w KQkq - 1 4",
+   "played": "f3",
+   "ply": 6,
+   "opening": "Nimzo-Larsen Attack: Modern Variation",
+   "played_uci": "f2f3",
+   "best_uci": "e2e3",
+   "color": "white",
+   "move_label": "4."
+  },
+  {
+   "count": 2,
+   "loss": 45.6,
+   "games": [
+    "Y8dOcBQ2",
+    "OZ3wlf2b"
+   ],
+   "best": "d6",
+   "fen": "rnbqkb1r/ppnppppp/8/2pPP3/2P5/8/PP3PPP/RNBQKBNR b KQkq - 0 5",
+   "played": "e6",
+   "ply": 9,
+   "opening": "Alekhine Defense",
+   "played_uci": "e7e6",
+   "best_uci": "d7d6",
+   "color": "black",
+   "move_label": "5..."
+  },
+  {
+   "count": 2,
+   "loss": 37.3,
+   "games": [
+    "oUOa6ieN",
+    "NXUCUr2i"
+   ],
+   "best": "h4",
+   "fen": "r2qk2r/ppp2pbp/2np1np1/4pb2/2P5/PPN1PP2/1B1P2PP/R2QKBNR w KQkq - 1 8",
+   "played": "g4",
+   "ply": 14,
+   "opening": "Nimzo-Larsen Attack: Modern Variation",
+   "played_uci": "g2g4",
+   "best_uci": "h2h4",
+   "color": "white",
+   "move_label": "8."
+  },
+  {
+   "count": 2,
+   "loss": 31.6,
+   "games": [
+    "ShgTlery",
+    "uSTpzizk"
+   ],
+   "best": "a3",
+   "fen": "r1bqkbnr/ppp2ppp/2n5/4p3/2Pp4/1P2P3/PB1P1PPP/RN1QKBNR w KQkq - 1 5",
+   "played": "f4",
+   "ply": 8,
+   "opening": "Nimzo-Larsen Attack: Classical Variation",
+   "played_uci": "f2f4",
+   "best_uci": "a2a3",
+   "color": "white",
+   "move_label": "5."
+  },
+  {
+   "count": 2,
+   "loss": 24.4,
+   "games": [
+    "1SagFVhd",
+    "BEXaxAD7"
+   ],
+   "best": "Bxe5",
+   "fen": "rnbqkbnr/ppp2ppp/8/3pp3/8/1P6/PBPPPPPP/RN1QKBNR w KQkq - 0 3",
+   "played": "e3",
+   "ply": 4,
+   "opening": "Nimzo-Larsen Attack: Classical Variation",
+   "played_uci": "e2e3",
+   "best_uci": "b2e5",
+   "color": "white",
+   "move_label": "3."
+  },
+  {
+   "count": 2,
+   "loss": 21.2,
+   "games": [
+    "TwvBZBY2",
+    "6DPhJdho"
+   ],
+   "best": "Nf3",
+   "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/8/1P6/PBPPPPPP/RN1QKBNR w KQkq - 2 3",
+   "played": "f3",
+   "ply": 4,
+   "opening": "Nimzo-Larsen Attack: Classical Variation",
+   "played_uci": "f2f3",
+   "best_uci": "g1f3",
+   "color": "white",
+   "move_label": "3."
+  },
+  {
+   "count": 2,
+   "loss": 21.0,
+   "games": [
+    "nnDw4rY0",
+    "eo810eha"
+   ],
+   "best": "e3",
+   "fen": "rnbqkbnr/pp2pppp/8/2pp4/8/1P6/PBPPPPPP/RN1QKBNR w KQkq - 0 3",
+   "played": "c4",
+   "ply": 4,
+   "opening": "Nimzo-Larsen Attack: Classical Variation",
+   "played_uci": "c2c4",
+   "best_uci": "e2e3",
+   "color": "white",
+   "move_label": "3."
+  },
+  {
+   "count": 2,
+   "loss": 20.0,
+   "games": [
+    "5Em7HdEL",
+    "bpPJYQyr"
+   ],
+   "best": "e3",
+   "fen": "rnbqkb1r/pppp1ppp/4pn2/8/8/1P6/PBPPPPPP/RN1QKBNR w KQkq - 0 3",
+   "played": "Bxf6",
+   "ply": 4,
+   "opening": "Nimzo-Larsen Attack: Indian Variation",
+   "played_uci": "b2f6",
+   "best_uci": "e2e3",
+   "color": "white",
+   "move_label": "3."
+  }
+ ],
+ "trend": [
+  {
+   "from": "2021-07-25",
+   "to": "2021-08-13",
+   "games": 100,
+   "win12": 48.0,
+   "score": 50.5,
+   "expected": 50.6,
+   "blunder_pg": 1.03
+  },
+  {
+   "from": "2021-08-14",
+   "to": "2021-08-16",
+   "games": 100,
+   "win12": 48.1,
+   "score": 56.0,
+   "expected": 49.7,
+   "blunder_pg": 1.06
+  },
+  {
+   "from": "2021-08-16",
+   "to": "2021-08-22",
+   "games": 100,
+   "win12": 45.8,
+   "score": 43.0,
+   "expected": 50.3,
+   "blunder_pg": 1.11
+  },
+  {
+   "from": "2021-08-22",
+   "to": "2021-10-13",
+   "games": 100,
+   "win12": 44.6,
+   "score": 51.5,
+   "expected": 49.4,
+   "blunder_pg": 1.07
+  },
+  {
+   "from": "2021-10-13",
+   "to": "2022-01-31",
+   "games": 100,
+   "win12": 51.6,
+   "score": 50.5,
+   "expected": 44.3,
+   "blunder_pg": 0.76
+  },
+  {
+   "from": "2022-01-31",
+   "to": "2022-07-06",
+   "games": 100,
+   "win12": 50.1,
+   "score": 49.0,
+   "expected": 52.0,
+   "blunder_pg": 0.84
+  },
+  {
+   "from": "2022-07-11",
+   "to": "2022-09-15",
+   "games": 100,
+   "win12": 43.5,
+   "score": 46.0,
+   "expected": 48.1,
+   "blunder_pg": 0.85
+  },
+  {
+   "from": "2022-09-15",
+   "to": "2022-09-24",
+   "games": 100,
+   "win12": 45.9,
+   "score": 54.5,
+   "expected": 50.2,
+   "blunder_pg": 0.78
+  },
+  {
+   "from": "2022-09-24",
+   "to": "2025-04-12",
+   "games": 100,
+   "win12": 50.7,
+   "score": 52.5,
+   "expected": 50.5,
+   "blunder_pg": 0.55
+  },
+  {
+   "from": "2025-04-12",
+   "to": "2026-11-21",
+   "games": 92,
+   "win12": 50.8,
+   "score": 48.9,
+   "expected": 52.7,
+   "blunder_pg": 0.52
+  }
+ ],
+ "by_move": [
+  {
+   "move": 1,
+   "rate": 0.002,
+   "count": 2
+  },
+  {
+   "move": 2,
+   "rate": 0.004,
+   "count": 4
+  },
+  {
+   "move": 3,
+   "rate": 0.018,
+   "count": 18
+  },
+  {
+   "move": 4,
+   "rate": 0.028,
+   "count": 28
+  },
+  {
+   "move": 5,
+   "rate": 0.051,
+   "count": 50
+  },
+  {
+   "move": 6,
+   "rate": 0.084,
+   "count": 82
+  },
+  {
+   "move": 7,
+   "rate": 0.087,
+   "count": 85
+  },
+  {
+   "move": 8,
+   "rate": 0.107,
+   "count": 104
+  },
+  {
+   "move": 9,
+   "rate": 0.12,
+   "count": 115
+  },
+  {
+   "move": 10,
+   "rate": 0.134,
+   "count": 128
+  },
+  {
+   "move": 11,
+   "rate": 0.115,
+   "count": 108
+  },
+  {
+   "move": 12,
+   "rate": 0.138,
+   "count": 129
+  }
+ ],
+ "faced": {
+  "white": {
+   "b3": 289,
+   "e3": 95,
+   "d4": 92,
+   "Nc3": 10,
+   "Nf3": 4,
+   "e4": 3,
+   "b4": 1,
+   "c4": 1
+  },
+  "black": {
+   "e4": 335,
+   "d4": 98,
+   "other": 45,
+   "c4": 19
+  }
+ },
+ "slots": [
+  {
+   "id": "white",
+   "color": "white",
+   "title": "As White",
+   "question": "Which first move and system will you play every game?",
+   "context": "white_first",
+   "options": [
+    {
+     "id": "london",
+     "name": "London System",
+     "recommended": true,
+     "line": "1. d4 d5 2. Bf4 Nf6 3. e3 e6 4. Nf3 c5 5. c3 Nc6 6. Nbd2 Bd6 7. Bg3 O-O 8. Bd3",
+     "setup": [
+      "d4",
+      "Bf4",
+      "e3",
+      "Nf3",
+      "c3",
+      "Nbd2",
+      "Bd3",
+      "O-O"
+     ],
+     "why": "Your 1.d4 games are your best as White: winning chances 54% after move 12 and 0.53 opening blunders a game, against 0.90 with 1.b3. The London uses the same setup against almost everything, so there is very little to memorise.",
+     "pros": [
+      "Same setup vs ...d5, ...Nf6, ...g6",
+      "Solid pawn chain, few early tactics",
+      "Plan is clear: Ne5, f4 or e4 break"
+     ],
+     "cons": [
+      "New to you as a system",
+      "Passive if you drift: you must play for e4 or Ne5"
+     ],
+     "stats": [
+      {
+       "key": "W:d4",
+       "label": "1.d4",
+       "games": 92,
+       "win12": 54.2,
+       "score": 53.8,
+       "expected": 50.0,
+       "blunder_pg": 0.53
+      }
+     ],
+     "fen": "r1bq1rk1/pp3ppp/2nbpn2/2pp4/3P4/2PBPNB1/PP1N1PPP/R2QK2R b KQ - 6 8"
+    },
+    {
+     "id": "qg",
+     "name": "Queen's Gambit",
+     "recommended": false,
+     "line": "1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7 7. Rc1 c6 8. Bd3",
+     "setup": [
+      "d4",
+      "c4",
+      "Nc3",
+      "Bg5",
+      "e3",
+      "Nf3",
+      "Rc1",
+      "Bd3"
+     ],
+     "why": "Against 1...d5 it already works: 55% winning chances, 57% score, and the fewest blunders anywhere in your games. But 1.d4 Nf6 2.c4 drops to 43%, so you'd need a second plan against Indian setups.",
+     "pros": [
+      "Your proven best line vs 1...d5",
+      "Rich, principled positions"
+     ],
+     "cons": [
+      "Needs theory vs Nimzo, King's Indian, Gr\u00fcnfeld",
+      "Two plans, not one"
+     ],
+     "stats": [
+      {
+       "key": "W:d4 d5 c4",
+       "label": "1.d4 d5 2.c4",
+       "games": 38,
+       "win12": 55.3,
+       "score": 56.6,
+       "expected": 51.5,
+       "blunder_pg": 0.39
+      },
+      {
+       "key": "W:d4 Nf6 c4",
+       "label": "1.d4 Nf6 2.c4",
+       "games": 23,
+       "win12": 43.0,
+       "score": 43.5,
+       "expected": 50.1,
+       "blunder_pg": 0.61
+      }
+     ],
+     "fen": "r1bq1rk1/pp1nbppp/2p1pn2/3p2B1/2PP4/2NBPN2/PP3PPP/2RQK2R b K - 1 8"
+    },
+    {
+     "id": "larsen",
+     "name": "1.b3 with a fixed setup",
+     "recommended": false,
+     "line": "1. b3 d5 2. Bb2 Nf6 3. e3 e6 4. Nf3 Be7 5. c4 O-O 6. Be2 c5 7. O-O Nc6 8. cxd5",
+     "setup": [
+      "b3",
+      "Bb2",
+      "e3",
+      "Nf3",
+      "c4",
+      "Be2",
+      "O-O"
+     ],
+     "why": "Your main weapon (289 games) scores right at your rating. It's fine against 1...e5 (54%) but bleeds against 1...d5 (1.13 blunders a game), mostly from 3.c4 too early. Keeping it means fixing that move order and retiring 1.e3 (46%).",
+     "pros": [
+      "Most experience, nothing new to learn",
+      "Good results vs 1...e5"
+     ],
+     "cons": [
+      "Your most-repeated errors live here",
+      "Weakest vs 1...d5 and 1...d6"
+     ],
+     "stats": [
+      {
+       "key": "W:b3",
+       "label": "1.b3",
+       "games": 289,
+       "win12": 51.5,
+       "score": 50.7,
+       "expected": 49.8,
+       "blunder_pg": 0.9
+      },
+      {
+       "key": "W:b3 e5 Bb2",
+       "label": "1.b3 e5 2.Bb2",
+       "games": 111,
+       "win12": 53.8,
+       "score": 55.9,
+       "expected": 49.4,
+       "blunder_pg": 0.85
+      },
+      {
+       "key": "W:b3 d5 Bb2",
+       "label": "1.b3 d5 2.Bb2",
+       "games": 76,
+       "win12": 51.5,
+       "score": 50.7,
+       "expected": 51.1,
+       "blunder_pg": 1.13
+      },
+      {
+       "key": "W:e3",
+       "label": "1.e3",
+       "games": 95,
+       "win12": 46.4,
+       "score": 52.1,
+       "expected": 47.9,
+       "blunder_pg": 0.78
+      }
+     ],
+     "fen": "r1bq1rk1/pp2bppp/2n1pn2/2pP4/8/1P2PN2/PB1PBPPP/RN1Q1RK1 b - - 0 8"
+    }
+   ]
+  },
+  {
+   "id": "vs_e4",
+   "color": "black",
+   "title": "Black vs 1.e4",
+   "question": "What will you answer to 1.e4?",
+   "context": "black_e4",
+   "options": [
+    {
+     "id": "caro",
+     "name": "Caro-Kann",
+     "recommended": true,
+     "line": "1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Bf5 5. Ng3 Bg6 6. Nf3 Nd7 7. Bd3 Bxd3 8. Qxd3 e6 9. O-O Ngf6 10. Re1 Be7 11. c4 O-O",
+     "setup": [
+      "c6",
+      "d5",
+      "Bf5",
+      "Nd7",
+      "e6",
+      "Ngf6",
+      "Be7",
+      "O-O",
+      "c5"
+     ],
+     "branch_note": "Against 3.e5 (Advance): c6, d5, Bf5, e6, c5, Nc6, Qb6.",
+     "why": "1.e4 is where you bleed most as Black: the Alekhine leaves you at 45% with 1.15 blunders a game, and Open Sicilians score 35%. The Caro-Kann is the most rigid answer: one pawn structure, the bishop out first, then castle. It's hard to blunder in.",
+     "pros": [
+      "Very low tactical risk early",
+      "Same plan vs Advance, Exchange, Classical",
+      "Endgames favour Black's structure"
+     ],
+     "cons": [
+      "New repertoire to learn",
+      "Can be slow: you win later, not early"
+     ],
+     "stats": [
+      {
+       "key": "B:e4 Nf6",
+       "label": "1.e4 Nf6",
+       "games": 181,
+       "win12": 45.0,
+       "score": 45.3,
+       "expected": 50.8,
+       "blunder_pg": 1.15
+      },
+      {
+       "key": "B:e4 c5",
+       "label": "1.e4 c5",
+       "games": 128,
+       "win12": 46.1,
+       "score": 49.2,
+       "expected": 51.5,
+       "blunder_pg": 0.62
+      }
+     ],
+     "fen": "r2q1rk1/pp1nbppp/2p1pn2/8/2PP4/3Q1NN1/PP3PPP/R1B1R1K1 w - - 1 12"
+    },
+    {
+     "id": "sicilian_nc6",
+     "name": "Sicilian, ...Nc6 and ...g6",
+     "recommended": false,
+     "line": "1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 g6 5. Nc3 Bg7 6. Be3 Nf6 7. Bc4 O-O 8. Bb3 d6",
+     "setup": [
+      "c5",
+      "Nc6",
+      "g6",
+      "Bg7",
+      "Nf6",
+      "O-O",
+      "d6"
+     ],
+     "why": "You already play the Sicilian, and after 2.Nf3 the ...Nc6 move gives you 53% versus 40% for ...d6. The Accelerated Dragon keeps one setup (g6, Bg7, castle) and avoids the Najdorf-style theory that costs you now.",
+     "pros": [
+      "Builds on 128 Sicilian games",
+      "Fianchetto setup is easy to repeat"
+     ],
+     "cons": [
+      "Open Sicilians are sharp: one slip loses",
+      "Needs prep vs Mar\u00f3czy Bind (c4)"
+     ],
+     "stats": [
+      {
+       "key": "B:e4 c5",
+       "label": "1.e4 c5",
+       "games": 128,
+       "win12": 46.1,
+       "score": 49.2,
+       "expected": 51.5,
+       "blunder_pg": 0.62
+      },
+      {
+       "key": "B:e4 c5 Nf3 Nc6",
+       "label": "1.e4 c5 2.Nf3 Nc6",
+       "games": 14,
+       "win12": 52.9,
+       "score": 42.9,
+       "expected": 51.7,
+       "blunder_pg": 0.43
+      },
+      {
+       "key": "B:e4 c5 Nf3 d6",
+       "label": "1.e4 c5 2.Nf3 d6",
+       "games": 41,
+       "win12": 39.7,
+       "score": 40.2,
+       "expected": 48.3,
+       "blunder_pg": 0.61
+      },
+      {
+       "key": "B:e4 c5 d4",
+       "label": "1.e4 c5 2.d4",
+       "games": 21,
+       "win12": 42.8,
+       "score": 33.3,
+       "expected": 51.1,
+       "blunder_pg": 0.86
+      }
+     ],
+     "fen": "r1bq1rk1/pp2ppbp/2np1np1/8/3NP3/1BN1B3/PPP2PPP/R2QK2R w KQ - 0 9"
+    },
+    {
+     "id": "alekhine",
+     "name": "Keep the Alekhine",
+     "recommended": false,
+     "line": "1. e4 Nf6 2. e5 Nd5 3. d4 d6 4. Nf3 Bg4 5. Be2 e6 6. O-O Be7 7. c4 Nb6 8. h3 Bh5",
+     "setup": [
+      "Nf6",
+      "Nd5",
+      "d6",
+      "Bg4",
+      "e6",
+      "Be7",
+      "O-O"
+     ],
+     "why": "Your data says this is the leak: 133 games graded F, 4.5 points below the score your ratings predict, and 1.63 blunders a game after 2.e5. It is only worth keeping if you study it seriously.",
+     "pros": [
+      "No new repertoire"
+     ],
+     "cons": [
+      "Your worst opening by every measure",
+      "Concedes space; mistakes are punished fast"
+     ],
+     "stats": [
+      {
+       "key": "B:e4 Nf6",
+       "label": "1.e4 Nf6",
+       "games": 181,
+       "win12": 45.0,
+       "score": 45.3,
+       "expected": 50.8,
+       "blunder_pg": 1.15
+      },
+      {
+       "key": "B:e4 Nf6 e5",
+       "label": "1.e4 Nf6 2.e5",
+       "games": 57,
+       "win12": 39.9,
+       "score": 43.9,
+       "expected": 50.0,
+       "blunder_pg": 1.63
+      },
+      {
+       "key": "B:e4 Nf6 Nc3",
+       "label": "1.e4 Nf6 2.Nc3",
+       "games": 55,
+       "win12": 37.6,
+       "score": 49.1,
+       "expected": 51.8,
+       "blunder_pg": 1.02
+      }
+     ],
+     "fen": "rn1qk2r/ppp1bppp/1n1pp3/4P2b/2PP4/5N1P/PP2BPP1/RNBQ1RK1 w kq - 1 9"
+    }
+   ]
+  },
+  {
+   "id": "vs_d4",
+   "color": "black",
+   "title": "Black vs 1.d4",
+   "question": "What will you answer to 1.d4?",
+   "context": "black_d4",
+   "options": [
+    {
+     "id": "kid",
+     "name": "King's Indian setup",
+     "recommended": true,
+     "line": "1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 Nbd7 7. O-O e5 8. Re1 c6",
+     "setup": [
+      "Nf6",
+      "g6",
+      "Bg7",
+      "O-O",
+      "d6",
+      "Nbd7",
+      "e5"
+     ],
+     "why": "Your fianchetto games are your best against 1.d4: 1...g6 gives you 56% after move 12 and a 62% score. The same five moves work against the London, the Colle, 1.c4 and 1.Nf3, so one setup covers every non-1.e4 game.",
+     "pros": [
+      "One setup vs everything except 1.e4",
+      "Builds on your best Black results",
+      "Clear plan: ...e5 then kingside play"
+     ],
+     "cons": [
+      "White gets space; you must know when to strike",
+      "Some sharp main lines at higher levels"
+     ],
+     "stats": [
+      {
+       "key": "B:d4 Nf6",
+       "label": "1.d4 Nf6",
+       "games": 42,
+       "win12": 44.8,
+       "score": 60.7,
+       "expected": 51.3,
+       "blunder_pg": 0.81
+      },
+      {
+       "key": "B:d4 g6",
+       "label": "1.d4 g6",
+       "games": 16,
+       "win12": 55.7,
+       "score": 62.5,
+       "expected": 45.5,
+       "blunder_pg": 0.88
+      },
+      {
+       "key": "B:d4 c5",
+       "label": "1.d4 c5",
+       "games": 17,
+       "win12": 36.7,
+       "score": 41.2,
+       "expected": 47.8,
+       "blunder_pg": 1.18
+      },
+      {
+       "key": "B:d4 d5",
+       "label": "1.d4 d5",
+       "games": 18,
+       "win12": 39.6,
+       "score": 50.0,
+       "expected": 46.8,
+       "blunder_pg": 0.94
+      }
+     ],
+     "fen": "r1bq1rk1/pp1n1pbp/2pp1np1/4p3/2PPP3/2N2N2/PP2BPPP/R1BQR1K1 w - - 0 9"
+    },
+    {
+     "id": "qgd",
+     "name": "Queen's Gambit Declined",
+     "recommended": false,
+     "line": "1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 h6 7. Bh4 b6 8. cxd5 Nxd5",
+     "setup": [
+      "d5",
+      "e6",
+      "Nf6",
+      "Be7",
+      "O-O",
+      "h6",
+      "b6 / c5"
+     ],
+     "why": "The classical, very solid choice. Your 1...d5 games so far are weak (40% after move 12), so this would be a fresh start rather than building on results.",
+     "pros": [
+      "Extremely sound",
+      "Same structure vs most d4 systems"
+     ],
+     "cons": [
+      "Your 1...d5 results are poor",
+      "Passive; few winning chances at blitz"
+     ],
+     "stats": [
+      {
+       "key": "B:d4 d5",
+       "label": "1.d4 d5",
+       "games": 18,
+       "win12": 39.6,
+       "score": 50.0,
+       "expected": 46.8,
+       "blunder_pg": 0.94
+      }
+     ],
+     "fen": "rnbq1rk1/p1p1bpp1/1p2p2p/3n4/3P3B/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 9"
+    },
+    {
+     "id": "benoni",
+     "name": "Keep ...c5 / Benoni",
+     "recommended": false,
+     "line": "1. d4 Nf6 2. c4 c5 3. d5 e6 4. Nc3 exd5 5. cxd5 d6 6. e4 g6 7. Nf3 Bg7 8. Be2 O-O",
+     "setup": [
+      "Nf6",
+      "c5",
+      "e6",
+      "exd5",
+      "d6",
+      "g6",
+      "Bg7"
+     ],
+     "why": "Your ...c5 lines are the weakest Black results you have: 37% after move 12 and 1.18 blunders a game; after 1.d4 c5 2.d5 you score 12%.",
+     "pros": [
+      "Unbalanced, fighting games"
+     ],
+     "cons": [
+      "Your worst results vs 1.d4",
+      "Theory-heavy and tactically sharp"
+     ],
+     "stats": [
+      {
+       "key": "B:d4 c5",
+       "label": "1.d4 c5",
+       "games": 17,
+       "win12": 36.7,
+       "score": 41.2,
+       "expected": 47.8,
+       "blunder_pg": 1.18
+      },
+      {
+       "key": "B:d4 c5 d5",
+       "label": "1.d4 c5 2.d5",
+       "games": 8,
+       "win12": 27.0,
+       "score": 12.5,
+       "expected": 47.2,
+       "blunder_pg": 1.62
+      }
+     ],
+     "fen": "rnbq1rk1/pp3pbp/3p1np1/2pP4/4P3/2N2N2/PP2BPPP/R1BQK2R w KQ - 4 9"
+    }
+   ]
+  },
+  {
+   "id": "vs_other",
+   "color": "black",
+   "title": "Black vs 1.c4, 1.Nf3, others",
+   "question": "What setup will you use against the flank openings?",
+   "context": "black_other",
+   "options": [
+    {
+     "id": "kid_universal",
+     "name": "Same King's Indian setup",
+     "recommended": true,
+     "line": "1. c4 Nf6 2. Nc3 g6 3. g3 Bg7 4. Bg2 O-O 5. Nf3 d6 6. O-O Nbd7 7. d3 e5 8. Rb1 a5",
+     "setup": [
+      "Nf6",
+      "g6",
+      "Bg7",
+      "O-O",
+      "d6",
+      "Nbd7",
+      "e5"
+     ],
+     "why": "Against 1.c4 you're at 31% after move 12 in 17 games, so the current approach isn't working. Using your 1.d4 setup here means zero extra theory.",
+     "pros": [
+      "Nothing new to learn",
+      "Works vs 1.c4, 1.Nf3, 1.b3, 1.g3"
+     ],
+     "cons": [
+      "Only consistent if you also pick the King's Indian vs 1.d4"
+     ],
+     "stats": [
+      {
+       "key": "B:c4 Nf6",
+       "label": "1.c4 Nf6",
+       "games": 9,
+       "win12": 40.4,
+       "score": 55.6,
+       "expected": 48.3,
+       "blunder_pg": 0.56
+      },
+      {
+       "key": "B:other",
+       "label": "1.Nf3, 1.b3, 1.g3 and others",
+       "games": 45,
+       "win12": 44.3,
+       "score": 40.0,
+       "expected": 46.7,
+       "blunder_pg": 0.76
+      }
+     ],
+     "fen": "r1bq1rk1/1ppn1pbp/3p1np1/p3p3/2P5/2NP1NP1/PP2PPBP/1RBQ1RK1 w - - 0 9"
+    },
+    {
+     "id": "reversed_sicilian",
+     "name": "Meet 1.c4 with ...e5",
+     "recommended": false,
+     "line": "1. c4 e5 2. Nc3 Nf6 3. Nf3 Nc6 4. g3 d5 5. cxd5 Nxd5 6. Bg2 Nb6 7. O-O Be7 8. d3 O-O",
+     "setup": [
+      "e5",
+      "Nf6",
+      "Nc6",
+      "d5",
+      "Be7",
+      "O-O"
+     ],
+     "why": "A classical way to claim the centre. It pairs well with the Queen's Gambit Declined if you choose that vs 1.d4.",
+     "pros": [
+      "Active central play",
+      "Natural with a ...d5 repertoire"
+     ],
+     "cons": [
+      "Different plans vs 1.Nf3 and 1.b3"
+     ],
+     "stats": [
+      {
+       "key": "B:c4 Nf6",
+       "label": "1.c4 Nf6",
+       "games": 9,
+       "win12": 40.4,
+       "score": 55.6,
+       "expected": 48.3,
+       "blunder_pg": 0.56
+      }
+     ],
+     "fen": "r1bq1rk1/ppp1bppp/1nn5/4p3/8/2NP1NP1/PP2PPBP/R1BQ1RK1 w - - 1 9"
+    }
+   ]
+  }
+ ],
+ "plan": {
+  "white": "london",
+  "vs_e4": "caro",
+  "vs_d4": "kid",
+  "vs_other": "kid_universal"
+ }
+}

@@ -1,0 +1,5 @@
+.lichess_token
+tools/
+analysis/
+__pycache__/
+watch.log
