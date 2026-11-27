@@ -43,6 +43,18 @@ export class Engine {
     });
   }
 
+  // Evaluation (side to move POV) when restricted to one move.
+  evalMove(fen, uci, depth = 12) {
+    return this.run(() => {
+      let cp = 0;
+      return this.cmd(["setoption name UCI_LimitStrength value false", "setoption name MultiPV value 1", `position fen ${fen}`, `go depth ${depth} searchmoves ${uci}`], (line) => {
+        const s = line.match(/score (cp|mate) (-?\d+)/);
+        if (s) cp = s[1] === "cp" ? +s[2] : +s[2] > 0 ? 1000 : -1000;
+        if (line.startsWith("bestmove")) return { cp };
+      });
+    });
+  }
+
   // A move at roughly the given Elo (Stockfish's own scale; minimum 1320).
   play(fen, elo, movetime = 500) {
     return this.run(() => this.cmd([

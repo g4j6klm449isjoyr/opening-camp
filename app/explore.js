@@ -5,6 +5,9 @@ import { Chess } from "./vendor/chess.js";
 import { getEngine } from "./engine.js";
 import { loadBook, benchmark, movesAt, levelChoices, expected, key } from "./book.js";
 import { moveLabel } from "./plan.js";
+import { verifiedExpected } from "./verify.js";
+import { log } from "./log.js";
+import { addEvalBar } from "./evalbar.js";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ARTIFACT_URL = "https://claude.ai/artifact/NjidkdgqgmH5zF5hQUGXpA";
@@ -23,7 +26,7 @@ export async function renderExplore(view, ctx, ucisIn = []) {
   const p = { you: "white", engine: true, level: "bench", ...prefs() };
   const LV = levelChoices(rating, bench);
   if (!LV.some((l) => l.id === p.level)) p.level = "bench";
-  const S = { line: [], cur: 0, alts: {}, token: 0 };
+  const S = { line: [], cur: 0, alts: {}, token: 0, planToken: 0 };
   // replay the incoming path
   { const g = new Chess(); for (const u of ucisIn) { try { const m = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); S.line.push({ san: m.san, uci: u }); } catch { break; } } S.cur = S.line.length; }
   if (ucisIn.length && !prefs().you) p.you = "white";
@@ -34,7 +37,7 @@ export async function renderExplore(view, ctx, ucisIn = []) {
       <p class="lede">Move either side, choose the replies real players at ${bench} make, check Stockfish, and leave a question on any position for Claude.</p>
       <div class="tr-opts">
         <div class="seg" role="group" aria-label="You are">${["white", "black"].map((c) => `<button class="btn ${p.you === c ? "" : "ghost"}" data-you="${c}">I'm ${c === "white" ? "White" : "Black"}</button>`).join("")}</div>
-        <label class="chk"><input type="checkbox" id="ex-engine" ${p.engine ? "checked" : ""}> Engine</label>
+        <label class="chk"><input type="checkbox" id="ex-engine" ${p.engine ? "checked" : ""}> Engine lines</label>
         <button class="btn ghost" id="ex-reset">Start position</button>
       </div>
     </section>
@@ -57,6 +60,7 @@ export async function renderExplore(view, ctx, ucisIn = []) {
   const ucis = () => S.line.slice(0, S.cur).map((m) => m.uci);
   const prefix = () => ucis().join("-");
 
+  const bar = addEvalBar(view.querySelector("#ex-board"), p.you);
   const cg = Chessground(view.querySelector("#ex-board"), {
     orientation: p.you, coordinates: true, movable: { free: false, showDests: true, events: { after: (o, d) => play(o + d) } },
     drawable: { enabled: true }, premovable: { enabled: false },
@@ -80,9 +84,8 @@ export async function renderExplore(view, ctx, ucisIn = []) {
     const dests = new Map();
     for (const m of c.moves({ verbose: true })) dests.set(m.from, [...(dests.get(m.from) || []), m.to]);
     const last = S.line[S.cur - 1];
-    const exp = turn === p.you ? expected(sans(), p.you, ctx.plan) : null;
+    const exp = null;
     const shapes = [];
-    exp?.moves.forEach((san) => { try { const m = new Chess(c.fen()).move(san); shapes.push({ orig: m.from, dest: m.to, brush: "blue" }); } catch { /* */ } });
     cg.set({ fen: c.fen(), turnColor: turn, orientation: p.you, lastMove: last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined, check: c.inCheck(),
       movable: { color: turn, dests }, drawable: { autoShapes: shapes } });
     try { history.replaceState(null, "", "#" + pathHash(ucis())); } catch { /* */ }
@@ -93,12 +96,7 @@ export async function renderExplore(view, ctx, ucisIn = []) {
     // node panel: whose move, gameplan or real replies, alternatives
     const here = S.cur ? `After ${moveLabel(S.cur - 1, S.line[S.cur - 1].san)}` : "Start position";
     let html = `<span class="small">${esc(here)} · ${turn === p.you ? "your move" : "opponent to move"}</span>`;
-    if (turn === p.you) {
-      if (exp) {
-        const label = { plan: "Your sequence says", fix: "Gameplan (Stockfish-corrected)", decided: "You chose", fork: "Decision point: equal options" }[exp.kind];
-        html += `<h3>${label}</h3><div class="mlist">${exp.moves.map((s) => `<button class="mchip" data-san="${esc(s)}">${esc(s)}</button>`).join("")}</div>`;
-      } else html += `<p class="small">Your sequence has nothing more to say here: you're past the setup or off the plan.</p>`;
-    }
+    if (turn === p.you) html += `<div id="ex-plan"><span class="small">Checking your gameplan move with Stockfish…</span></div>`;
     const rs = movesAt(c.fen(), p.level, bench);
     html += `<div class="lvl"><label for="ex-level" class="small">${turn === p.you ? "What others play here" : "Replies"} at</label>
       <select id="ex-level">${LV.map((l) => `<option value="${l.id}" ${String(l.id) === String(p.level) ? "selected" : ""}>${esc(l.label)}</option>`).join("")}</select></div>`;
@@ -109,18 +107,33 @@ export async function renderExplore(view, ctx, ucisIn = []) {
     const alts = [...(S.alts[prefix()] || [])].map((j) => JSON.parse(j)).filter((m) => m.uci !== S.line[S.cur]?.uci);
     if (alts.length) html += `<p class="small" style="margin-top:8px">Also looked at here: ${alts.map((m) => `<button class="mchip" data-san="${esc(m.san)}">${esc(m.san)}</button>`).join(" ")}</p>`;
     nodeEl.innerHTML = html;
+    if (turn === p.you) fillPlan(c);
     runEngine(c);
     showQuestions(c);
   }
 
+  async function fillPlan(c) {
+    const t = ++S.planToken;
+    const exp = await verifiedExpected(sans(), p.you, ctx.plan);
+    const el = view.querySelector("#ex-plan");
+    if (!el || t !== S.planToken || !exp) return;
+    const label = { plan: "Your sequence says", fix: "Gameplan (Stockfish-corrected)", decided: "You chose", fork: "Decision point: equal options", engine: "Gameplan here: Stockfish's move" }[exp.kind];
+    el.innerHTML = `<h3>${label}</h3><div class="mlist">${exp.moves.map((s) => `<button class="mchip" data-san="${esc(s)}">${esc(s)}</button>`).join("")}</div>${exp.note ? `<p class="small">${esc(exp.note)}</p>` : ""}`;
+    const shapes = [];
+    exp.moves.forEach((san) => { try { const m = new Chess(c.fen()).move(san); shapes.push({ orig: m.from, dest: m.to, brush: "blue" }); } catch { /* */ } });
+    cg.set({ drawable: { autoShapes: shapes } });
+  }
+
   async function runEngine(c) {
-    if (!p.engine) { engEl.innerHTML = `<span class="small">Engine off.</span>`; return; }
     if (c.isGameOver()) { engEl.innerHTML = `<span class="small">Game over.</span>`; return; }
     const t = ++S.token;
-    engEl.innerHTML = `<span class="small">Stockfish thinking…</span>`;
-    const ls = await getEngine().lines(c.fen(), 14, 3);
+    bar.orient(p.you); bar.set(null);
+    engEl.innerHTML = p.engine ? `<span class="small">Stockfish thinking…</span>` : `<span class="small">Engine lines off (the bar stays on).</span>`;
+    const ls = await getEngine().lines(c.fen(), 14, p.engine ? 3 : 1);
     if (t !== S.token) return;
     const sign = c.turn() === "w" ? 1 : -1;
+    bar.set(ls[0].mate != null ? null : sign * ls[0].cp, ls[0].mate != null ? sign * ls[0].mate : null);
+    if (!p.engine) return;
     const fmt = (l) => (l.mate != null ? `#${sign * l.mate}` : `${(sign * l.cp / 100 >= 0 ? "+" : "")}${(sign * l.cp / 100).toFixed(2)}`);
     engEl.innerHTML = `<span class="small">Stockfish, depth 14 · + is good for White</span>` + ls.map((l) => {
       const cc = new Chess(c.fen());

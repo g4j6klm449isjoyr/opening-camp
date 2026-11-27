@@ -112,6 +112,22 @@ export function checkPlan(moves, color, plan) {
 
 export const moveLabel = (ply, san) => `${Math.floor(ply / 2) + 1}${ply % 2 ? "…" : "."}${san}`;
 
+const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+// Cheap safety net: a sequence move must not drop material on its square
+// (attacked by a cheaper piece, or attacked and undefended). Engine checks come on top.
+export function safeMove(fen, m) {
+  if (m.piece === "k") return true;
+  const g = new Chess(fen);
+  g.move(m.san);
+  const them = g.turn(), us = them === "w" ? "b" : "w";
+  const att = g.attackers(m.to, them);
+  if (!att.length) return true;
+  const cheapest = Math.min(...att.map((sq) => VAL[g.get(sq).type]));
+  if (cheapest < VAL[m.piece]) return false;
+  const gain = m.captured ? VAL[m.captured] : 0;
+  return g.attackers(m.to, us).length > 0 || gain >= VAL[m.piece];
+}
+
 // The move the sequence calls for in the current position (SAN), or null if the setup is
 // complete / no planned move is possible. Used by the opening-book builder and practice hints.
 export function nextPlanMove(moves, color, plan) {
@@ -138,6 +154,7 @@ export function nextPlanMove(moves, color, plan) {
   // pieces already standing on a finished setup square stay put
   const parked = new Set(targets.filter((t) => t.p !== "p" && reached.has(t.label)).flatMap((t) => t.sq));
   const myMoves = moves.filter((_, i) => (i % 2 === 0) === (me === "w")).length;
+  const fen = g.fen();
   if (myMoves === 0) {
     const first = legal.find((m) => base.first.includes(m.san));
     if (first) return first.san;
@@ -146,7 +163,7 @@ export function nextPlanMove(moves, color, plan) {
     if (reached.has(t.label)) continue;
     for (const sq of t.sq) {
       const m = legal.find((x) => x.piece === t.p && x.to === sq && !parked.has(x.from) && (t.p !== "k" || x.flags.includes("k")));
-      if (m) return m.san;
+      if (m && safeMove(fen, m)) return m.san;
     }
   }
   return null;

@@ -5,6 +5,9 @@ import { Chess } from "./vendor/chess.js";
 import { getEngine } from "./engine.js";
 import { loadBook, benchmark, replies, pickReply, expected, decide, decisions, explored, noteExplored, key } from "./book.js";
 import { moveLabel } from "./plan.js";
+import { verifiedExpected } from "./verify.js";
+import { log, logText } from "./log.js";
+import { addEvalBar } from "./evalbar.js";
 import { renderReviewData } from "./games.js";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -35,7 +38,7 @@ export async function renderTrain(view, ctx) {
     </section>
     <section class="rv tr">
       <div class="rv-board"><div class="board" id="tr-board"></div>
-        <div class="nav"><button class="btn ghost" id="takeback">Take back</button><button class="btn ghost" id="finish">End &amp; review</button><button class="btn ghost" id="to-explore">Explore here</button><span></span></div>
+        <div class="nav"><button class="btn ghost" id="takeback">Take back</button><button class="btn ghost" id="finish">End &amp; review</button><button class="btn ghost" id="to-explore">Explore here</button><button class="btn ghost" id="copy-log">Copy log</button></div>
       </div>
       <div class="rv-side">
         <div class="pcard" id="status"></div>
@@ -56,8 +59,8 @@ export async function renderTrain(view, ctx) {
   function sync() {
     const hist = S.g.history({ verbose: true }), last = hist.at(-1);
     const shapes = [];
-    if (p.hints && !S.over && S.g.turn() === me()) {
-      const e = expected(S.sans, S.color, ctx.plan);
+    if (p.hints && !S.over && S.g.turn() === me() && S.exp) {
+      const e = S.exp;
       e?.moves.forEach((san) => { try { const m = new Chess(S.g.fen()).move(san); shapes.push({ orig: m.from, dest: m.to, brush: "blue" }); } catch { /* */ } });
     }
     S.cg.set({ fen: S.g.fen(), turnColor: S.g.turn() === "w" ? "white" : "black", lastMove: last ? [last.from, last.to] : undefined,
@@ -87,10 +90,12 @@ export async function renderTrain(view, ctx) {
     if (S.over) return;
     const k = S.sans.length;
     const a = await engine.analyse(S.g.fen());
-    S.evals[k] = a.cp; S.best[k] = a.best;
+    S.evals[k] = a.cp; S.best[k] = a.best; showBar(k);
+    const exp = await verifiedExpected(S.sans, S.color, ctx.plan);
+    S.exp = exp;
     S.busy = false;
     sync();
-    const exp = expected(S.sans, S.color, ctx.plan);
+    log("opponent-move", { game: S.id, ply: k - 1, san: S.sans[k - 1], src, fen: S.g.fen() });
     let html = `<span class="small">Opponent: ${moveLabel(k - 1, S.sans[k - 1])} · ${esc(src)}</span>`;
     if (exp?.kind === "fork") {
       const ex = explored()[exp.key] || {};
@@ -98,6 +103,8 @@ export async function renderTrain(view, ctx) {
         <div class="dec-opts">${exp.moves.map((m) => `<span>${esc(m)}: tried ${ex[m] || 0}×</span><button class="btn ghost" data-choose="${esc(m)}" data-key="${esc(exp.key)}">Choose ${esc(m)}</button>`).join("")}</div></div>`;
     } else if (exp?.kind === "fix") {
       html += `<p class="small">Here the plain sequence move is weak, so the gameplan plays <b>${esc(exp.moves[0])}</b> instead.</p>`;
+    } else if (exp?.kind === "engine" && p.hints) {
+      html += `<p class="small">${esc(exp.note)}</p>`;
     }
     setStatus(html + `<p class="small">Your move.</p>`);
   }
@@ -115,7 +122,7 @@ export async function renderTrain(view, ctx) {
     if (S.busy || S.over) return;
     const before = S.sans.slice();
     const ply = before.length;
-    const exp = expected(before, S.color, ctx.plan);
+    const exp = S.exp || await verifiedExpected(before, S.color, ctx.plan);
     let mv;
     try { mv = S.g.move({ from, to, promotion: "q" }); } catch { sync(); return; }
     S.sans.push(mv.san);
@@ -128,14 +135,17 @@ export async function renderTrain(view, ctx) {
       if (exp.kind === "fork") noteExplored(exp.key, mv.san);
       if (!exp.moves.includes(mv.san)) {
         planFb = { kind: "off", title: `Off gameplan: ${moveLabel(ply, mv.san)}`,
-          html: exp.kind === "decided" ? `You chose <b>${esc(exp.moves[0])}</b> here.` : exp.kind === "fix" ? `Gameplan: <b>${esc(exp.moves[0])}</b> (the sequence, corrected by Stockfish).` : `The sequence says <b>${esc(exp.moves.join(" or "))}</b>.` };
+          html: exp.kind === "decided" ? `You chose <b>${esc(exp.moves[0])}</b> here.`
+            : exp.kind === "fix" ? `Gameplan: <b>${esc(exp.moves[0])}</b> (the sequence, corrected by Stockfish).`
+            : exp.kind === "engine" ? `${esc(exp.note)}`
+            : `The sequence says <b>${esc(exp.moves.join(" or "))}</b>.` };
         S.fb.push(planFb); renderFb();
       }
     }
     // engine verdict
     if (S.evals[ply] === undefined) { const a0 = await engine.analyse(new Chess(fenAt(before)).fen()); S.evals[ply] = a0.cp; S.best[ply] = a0.best; }
     const a1 = await engine.analyse(S.g.fen());
-    S.evals[ply + 1] = a1.cp; S.best[ply + 1] = a1.best;
+    S.evals[ply + 1] = a1.cp; S.best[ply + 1] = a1.best; showBar(ply + 1);
     const loss = Math.max(0, wp(S.evals[ply]) - wp(-a1.cp));
     const kind = loss >= 15 ? "blunder" : loss >= 10 ? "mistake" : loss >= 5 ? "inaccuracy" : null;
     if (kind) {
@@ -148,25 +158,35 @@ export async function renderTrain(view, ctx) {
       S.fb.push({ kind: "good", title: `${moveLabel(ply, mv.san)} ✓`, html: exp.kind === "fork" ? "Decision-point move." : "On the sequence." });
       renderFb();
     }
+    log("my-move", { game: S.id, ply, san: mv.san, fenBefore: fenAt(before), expected: exp && { kind: exp.kind, moves: exp.moves, overruled: exp.overruled || null },
+      evalBefore: S.evals[ply], evalAfter: a1.cp, loss: +loss.toFixed(1), verdict: kind || "ok", offPlan: !!planFb });
+    S.exp = null;
     afterMove();
     if (!S.over) await opponentMove();
     S.busy = false;
   }
 
+  // S.evals[i] is side-to-move POV at position i; the bar wants White's view
+  function showBar(i) { const cp = S.evals[i]; if (cp == null) return; const white = i % 2 === 0 ? cp : -cp; Math.abs(white) >= 1000 ? S.bar.set(null, white > 0 ? 1 : -1) : S.bar.set(white); }
+
   function fenAt(sans) { const g = new Chess(); sans.forEach((s) => g.move(s)); return g.fen(); }
 
   async function newGame() {
     S.color = p.color === "random" ? (Math.random() < 0.5 ? "white" : "black") : p.color;
+    S.id = `g${Date.now().toString(36)}`; S.exp = null;
     S.g = new Chess(); S.sans = []; S.evals = {}; S.best = {}; S.fb = []; S.over = false; S.busy = false;
     renderFb();
     S.cg?.destroy?.();
+    S.bar ||= addEvalBar(view.querySelector("#tr-board"), S.color);
+    S.bar.orient(S.color); S.bar.set(0);
     S.cg = Chessground(view.querySelector("#tr-board"), {
       orientation: S.color, coordinates: true, movable: { free: false, color: S.color, showDests: true, events: { after: onUser } },
       premovable: { enabled: false }, drawable: { enabled: false },
     });
     sync();
+    log("game-start", { game: S.id, color: S.color, bench, common: p.common });
     if (S.color === "black") await opponentMove();
-    else setStatus(`<span class="small">You have White. Your move.</span>`);
+    else { S.exp = await verifiedExpected([], S.color, ctx.plan); sync(); setStatus(`<span class="small">You have White. Your move.</span>`); }
   }
 
   function review() {
@@ -187,7 +207,9 @@ export async function renderTrain(view, ctx) {
       let n = S.g.turn() === me() ? 2 : 1;
       if (S.sans.length < n) n = S.sans.length;
       for (let i = 0; i < n; i++) { S.g.undo(); S.sans.pop(); }
-      S.over = false; S.fb.push({ kind: "info", title: "Took back", html: "Try again." }); renderFb(); sync();
+      S.over = false; S.fb.push({ kind: "info", title: "Took back", html: "Try again." }); renderFb();
+      log("takeback", { game: S.id, ply: S.sans.length });
+      S.exp = await verifiedExpected(S.sans, S.color, ctx.plan); sync();
       setStatus(`<span class="small">Your move.</span>`);
     } else if (b.id === "finish" || b.id === "rv-now") review();
     else if (b.dataset.choose) { decide(b.dataset.key, b.dataset.choose); setStatus(`<p>Chosen: <b>${esc(b.dataset.choose)}</b>. From now on the other move counts as off gameplan.</p>`); sync(); }

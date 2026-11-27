@@ -210,3 +210,13 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .qa{border-top:1px solid var(--line);padding-top:8px;font-size:14px}
 .qlink{display:block;padding:6px 0;font-size:14px;border-bottom:1px solid var(--line)}
 .tabs a{flex:1 1 0;padding:6px 2px}
+
+/* eval bar */
+.evalwrap{display:grid;grid-template-columns:18px minmax(0,1fr);gap:6px;max-width:586px}
+.evalbar{position:relative;background:#2a2622;border-radius:4px;overflow:hidden;min-height:100%}
+.evalbar i{position:absolute;left:0;right:0;bottom:0;background:#f4efe8;transition:height .3s ease}
+.evalbar i.b{background:#f4efe8}
+.evalbar span{position:absolute;left:0;right:0;bottom:2px;font:700 10px/1 Inter,sans-serif;text-align:center;color:#2a2622;writing-mode:vertical-rl;transform:rotate(180deg);padding:2px 0}
+.evalbar span.neg{bottom:auto;top:2px;color:#f4efe8}
+.evalbar.unknown i{height:50%}
+@media(prefers-reduced-motion:reduce){.evalbar i{transition:none}}

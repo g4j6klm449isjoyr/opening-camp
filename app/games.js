@@ -3,6 +3,7 @@ import { Chessground } from "./vendor/chessground.min.js";
 import { Chess } from "./vendor/chess.js";
 import { checkPlan, moveLabel } from "./plan.js";
 import { loadBook, gameplanSteps } from "./book.js";
+import { addEvalBar } from "./evalbar.js";
 
 const USER = "hawkmelee";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -133,6 +134,9 @@ export async function renderReviewData(view, ctx, r, opts = {}) {
   const res = resultOf(r);
   const p = { ...checkPlan(r.moves, me, ctx.plan), ...gameplanSteps(r.moves, me, ctx.plan) };
   const L = losses(r);
+  // A deviation Stockfish rates as its own top move (or costs < 2 points) is noted, not punished.
+  p.steps.forEach((st) => { if (st.kind === "off" && (r.best?.[st.ply] === st.san || (L[st.ply] && L[st.ply].loss < 2))) { st.kind = "ok"; st.note += " — but your move was just as good by Stockfish"; } });
+  p.firstOff = p.steps.find((st) => st.kind === "off") ? (({ ply, san, note }) => ({ ply, san, note }))(p.steps.find((st) => st.kind === "off")) : null;
   const mine = (i) => (i % 2 === 0) === (me === "white");
   const myErrors = L.filter((x) => x.kind && mine(x.ply) && x.kind !== "inaccuracy");
   const end12 = Math.min(24, r.moves.length);
@@ -185,6 +189,7 @@ export async function renderReviewData(view, ctx, r, opts = {}) {
       </div>
     </section></div>`;
 
+  const bar = addEvalBar(view.querySelector("#rv-board"), me);
   const cg = Chessground(view.querySelector("#rv-board"), { orientation: me, viewOnly: true, coordinates: true, drawable: { enabled: false } });
   const cap = view.querySelector("#rv-cap");
   let cur = Math.min(p.firstOff ? p.firstOff.ply + 1 : r.moves.length, r.moves.length);
@@ -197,6 +202,7 @@ export async function renderReviewData(view, ctx, r, opts = {}) {
       shapes.push({ orig: uci[cur].slice(0, 2), dest: uci[cur].slice(2), brush: "red" });
       shapes.push({ orig: bestUci[cur].slice(0, 2), dest: bestUci[cur].slice(2), brush: "green" });
     }
+    if (r.evals) { const e = r.evals[cur]; Math.abs(e) >= 1000 ? bar.set(null, e > 0 ? 1 : -1) : bar.set(e); }
     cg.set({ fen: fens[cur].split(" ")[0], lastMove: cur ? [uci[cur - 1].slice(0, 2), uci[cur - 1].slice(2)] : undefined, drawable: { autoShapes: shapes } });
     view.querySelectorAll("#moves button").forEach((b) => b.toggleAttribute("aria-current", +b.dataset.ply === cur));
     const step = p.steps.find((s) => s.ply === cur - 1);
