@@ -3,3 +3,4 @@ tools/
 analysis/
 __pycache__/
 watch.log
+sim_deploy/
