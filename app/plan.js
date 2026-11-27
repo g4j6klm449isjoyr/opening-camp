@@ -20,7 +20,7 @@ export const SYSTEMS = {
     order: [["Nf3", "c4"]], extras: ["d3", "a3", "h3", "Qc2", "Nc3"] },
   caro: { name: "Caro-Kann", color: "b", first: ["c6"],
     // main sequence (3.Nc3/3.Nd2 dxe4 and most other tries)
-    targets: [T("p", "c6", "c6"), T("p", "d5", "d5"), T("b", ["f5", "g6", "h7"], "Bf5"), T("n", "d7", "Nd7"),
+    targets: [T("p", "c6", "c6"), T("p", "d5", "d5"), T("p", "e4", "dxe4"), T("b", ["f5", "g6", "h7"], "Bf5"), T("n", "d7", "Nd7"),
       T("p", "e6", "e6"), T("n", "f6", "Ngf6"), T("b", ["e7", "d6"], "Be7"), T("k", "g8", "O-O"), T("p", "c5", "c5")],
     branches: [{ name: "Advance (3.e5)", test: (m) => m[4] === "e5",
       targets: [T("p", "c6", "c6"), T("p", "d5", "d5"), T("b", ["f5", "g6", "h7"], "Bf5"), T("p", "e6", "e6"),
@@ -111,3 +111,43 @@ export function checkPlan(moves, color, plan) {
 }
 
 export const moveLabel = (ply, san) => `${Math.floor(ply / 2) + 1}${ply % 2 ? "…" : "."}${san}`;
+
+// The move the sequence calls for in the current position (SAN), or null if the setup is
+// complete / no planned move is possible. Used by the opening-book builder and practice hints.
+export function nextPlanMove(moves, color, plan) {
+  const slot = slotFor(color, moves);
+  const base = SYSTEMS[plan[slot]];
+  const branch = (base.branches || []).find((b) => b.test(moves));
+  const targets = branch ? branch.targets : base.targets;
+  const me = color === "white" ? "w" : "b";
+  const g = new Chess();
+  const reached = new Set();
+  const has = (t) => t.sq.some((sq) => { const pc = g.get(sq); return pc && pc.color === me && pc.type === t.p; });
+  for (const san of moves) {
+    g.move(san);
+    targets.forEach((t) => { if (has(t)) reached.add(t.label); });
+  }
+  if (g.turn() !== me) return null;
+  const legal = g.moves({ verbose: true });
+  // recapture first if the opponent just took something
+  const last = g.history({ verbose: true }).at(-1);
+  if (last?.captured) {
+    const re = legal.filter((m) => m.to === last.to).sort((a, b) => "pnbrqk".indexOf(a.piece) - "pnbrqk".indexOf(b.piece))[0];
+    if (re) return re.san;
+  }
+  // pieces already standing on a finished setup square stay put
+  const parked = new Set(targets.filter((t) => t.p !== "p" && reached.has(t.label)).flatMap((t) => t.sq));
+  const myMoves = moves.filter((_, i) => (i % 2 === 0) === (me === "w")).length;
+  if (myMoves === 0) {
+    const first = legal.find((m) => base.first.includes(m.san));
+    if (first) return first.san;
+  }
+  for (const t of targets) {
+    if (reached.has(t.label)) continue;
+    for (const sq of t.sq) {
+      const m = legal.find((x) => x.piece === t.p && x.to === sq && !parked.has(x.from) && (t.p !== "k" || x.flags.includes("k")));
+      if (m) return m.san;
+    }
+  }
+  return null;
+}

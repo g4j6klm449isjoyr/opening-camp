@@ -1,5 +1,7 @@
 import { Chessground } from "./vendor/chessground.min.js";
 import { renderGames, renderReview } from "./games.js";
+import { renderTrain } from "./train.js";
+import { loadBook, forkList, fixList, decisions, decide, explored } from "./book.js";
 
 const view = document.getElementById("view");
 const STORE = "oc.repertoire.v1";
@@ -196,15 +198,39 @@ function renderDecide() {
         <div class="plan-rows">${planRows}</div>
       </div>
     </section>
+    ${decisionSection()}
     ${slots}
   </div>`;
   mountBoards(view);
 }
 
+function decisionSection() {
+  const forks = forkList(), fixes = fixList();
+  if (!forks.length && !fixes.length) return "";
+  const dec = decisions(), ex = explored();
+  const orient = (k) => (k.split(" ")[1] === "w" ? "white" : "black");
+  const fk = forks.map((f) => {
+    const chosen = dec[f.key];
+    return `<article class="err"><div class="board" data-fen="${esc(f.key)} 0 1" data-orient="${orient(f.key)}"></div>
+      <div class="info"><b>${chosen ? `Chosen: ${esc(chosen)}` : "Undecided"}</b>
+      ${f.fork.map((m) => `<div class="dec-row"><span>${esc(m)} <span class="small">tried ${(ex[f.key] || {})[m] || 0}× · ${(f.forkCp?.[m] / 100 >= 0 ? "+" : "") + (f.forkCp?.[m] / 100).toFixed(2)}</span></span>
+        <button class="btn ${chosen === m ? "" : "ghost"}" data-fork="${esc(f.key)}" data-san="${esc(m)}">${chosen === m ? "Chosen" : "Choose"}</button></div>`).join("")}
+      ${chosen ? `<button class="btn ghost" data-fork="${esc(f.key)}" data-san="">Undo choice</button>` : ""}</div></article>`;
+  }).join("");
+  const fx = fixes.map((f) => `<li>Sequence says ${esc(f.plan)}, Stockfish says <b>${esc(f.fix)}</b> (${((f.bestCp - f.cp) / 100).toFixed(1)} pawns better).</li>`).join("");
+  return `<section><h2>Decision points</h2>
+    <p class="lede">Positions in your lines where Stockfish rates two or three moves as equally good. Play each a few times in Practice, then choose one. After that, the other counts as off gameplan.</p>
+    <div class="errors">${fk}</div>
+    ${fixes.length ? `<h3 style="margin-top:20px">Sequence corrections</h3><p class="small">Places where the plain move order would be a real mistake, so the gameplan follows Stockfish instead.</p><ul>${fx}</ul>` : ""}</section>`;
+}
+
 view.addEventListener("click", async (ev) => {
   const btn = ev.target.closest("button");
   if (!btn) return;
-  if (btn.dataset.slot) {
+  if (btn.dataset.fork !== undefined) {
+    decide(btn.dataset.fork, btn.dataset.san || null);
+    const y = window.scrollY; renderDecide(); window.scrollTo(0, y);
+  } else if (btn.dataset.slot) {
     const { slot, opt } = btn.dataset;
     choices[slot] = choices[slot] === opt ? undefined : opt;
     saveChoices(choices);
@@ -232,8 +258,10 @@ function route() {
   const cur = document.querySelector(`.tabs a[data-tab="${t}"]`) || document.querySelector('.tabs a[data-tab="report"]');
   cur.setAttribute("aria-current", "page");
   if (tab === "game" && arg) renderReview(view, ctx(), arg);
+  else if (cur.dataset.tab === "train") renderTrain(view, ctx());
   else if (cur.dataset.tab === "games") renderGames(view, ctx());
-  else (cur.dataset.tab === "decide" ? renderDecide : renderReport)();
+  else if (cur.dataset.tab === "decide") loadBook().then(renderDecide);
+  else renderReport();
   window.scrollTo(0, 0);
 }
 

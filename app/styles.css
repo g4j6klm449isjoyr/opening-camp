@@ -177,3 +177,18 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mv-b[aria-current]{background:var(--ink);color:var(--bg)}
 .mv-b[aria-current] i{color:var(--bg)}
 .board{overflow:hidden}
+
+/* practice */
+.tr-opts{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:14px}
+.seg{display:flex;gap:6px}
+.chk{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px}
+.chk input{width:20px;height:20px}
+.tr .board{touch-action:none}
+.fb-list{display:grid;gap:8px}
+.fb{display:grid;gap:2px;padding:10px 12px;border-radius:10px;border-left:4px solid var(--line);background:var(--panel);font-size:14px}
+.fb b{font-size:15px}
+.fb.off,.fb.blunder{border-color:var(--gF)}.fb.mistake{border-color:var(--gD)}.fb.inaccuracy{border-color:var(--gC)}.fb.good{border-color:var(--gA)}
+.decision{margin-top:8px;display:grid;gap:8px;font-size:14px}
+.dec-opts{display:grid;grid-template-columns:auto auto;gap:6px 10px;align-items:center;justify-content:start}
+.dec-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.nav span{display:block}

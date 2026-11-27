@@ -128,9 +128,12 @@ def main():
     backfill = {g["id"] for g in newest[:a.backfill]}
     todo = [g for g in newest if g["id"] not in before or g["id"] in backfill]
     todo = [g for g in todo if g["id"] not in done]
-    if not todo:
+    book_changed = refresh_book()
+    if not todo and not book_changed:
         log("no new games")
         return
+    if not todo:
+        return push(a, "Refresh opening book")
     log(f"{len(todo)} game(s) to review ({out.strip().splitlines()[-1]})")
 
     engine = chess.engine.SimpleEngine.popen_uci(str(ENGINE))
@@ -148,14 +151,33 @@ def main():
 
     run("grade_openings.py", USER, env={"CHESS_WORKERS": "1", "CHESS_ENGINE": str(ENGINE)})
     run("build_app_data.py", USER)
+    push(a, f"Review {len(todo)} new game(s)")
 
-    if not a.no_push:
-        git("add", "app/data", "archive", "reports")
-        if git("status", "--porcelain", "app/data", "archive", "reports").strip():
-            git("commit", "-m", f"Review {len(todo)} new game(s)")
-            git("pull", "--rebase", "--autostash")
-            git("push")
-            log("pushed")
+
+def refresh_book():
+    """Rebuild the opening book when the rating benchmark leaves its range or it is a week old."""
+    book = ROOT / "app" / "data" / "book.json"
+    before = book.stat().st_mtime if book.exists() else 0
+    r = subprocess.run(["node", "build_book.mjs"], cwd=ROOT, capture_output=True, text=True,
+                       env={**os.environ, "CHESS_ENGINE": str(ENGINE)})
+    if r.returncode:
+        log(f"book build failed: {r.stderr.strip()[-300:]}")
+        return False
+    changed = book.exists() and book.stat().st_mtime != before
+    if changed:
+        log("opening book rebuilt: " + r.stdout.strip().splitlines()[-1])
+    return changed
+
+
+def push(a, msg):
+    if a.no_push:
+        return
+    git("add", "app/data", "archive", "reports")
+    if git("status", "--porcelain", "app/data", "archive", "reports").strip():
+        git("commit", "-m", msg)
+        git("pull", "--rebase", "--autostash")
+        git("push")
+        log("pushed")
 
 
 if __name__ == "__main__":

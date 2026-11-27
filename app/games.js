@@ -2,6 +2,7 @@
 import { Chessground } from "./vendor/chessground.min.js";
 import { Chess } from "./vendor/chess.js";
 import { checkPlan, moveLabel } from "./plan.js";
+import { loadBook, gameplanSteps } from "./book.js";
 
 const USER = "hawkmelee";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -57,7 +58,8 @@ export async function renderGames(view, ctx) {
     if (g?.id && !index.some((s) => s.id === g.id)) latest = g;
   } catch { /* offline: list still works */ }
 
-  const checked = index.map((s) => ({ s, p: checkPlan(s.moves, s.userColor, ctx.plan) }));
+  await loadBook();
+  const checked = index.map((s) => ({ s, p: { ...checkPlan(s.moves, s.userColor, ctx.plan), ...gameplanSteps(s.moves, s.userColor, ctx.plan) } }));
   const recent = checked.slice(0, 20);
   const onPlan = recent.filter((x) => !x.p.firstOff).length;
 
@@ -116,6 +118,11 @@ export async function renderReview(view, ctx, id) {
       return;
     }
   }
+  renderReviewData(view, ctx, r);
+}
+
+export async function renderReviewData(view, ctx, r, opts = {}) {
+  await loadBook();
   if (r.status === "started" || r.status === "created") {
     view.innerHTML = `<div class="wrap"><section><h1>This game is still being played</h1><p class="lede">Reviews open once it's over. Using the plan or an engine during a live game breaks Lichess's fair-play rules.</p><a href="#games">Back to games</a></section></div>`;
     return;
@@ -123,7 +130,7 @@ export async function renderReview(view, ctx, id) {
 
   const me = r.userColor, opp = me === "white" ? r.black : r.white;
   const res = resultOf(r);
-  const p = checkPlan(r.moves, me, ctx.plan);
+  const p = { ...checkPlan(r.moves, me, ctx.plan), ...gameplanSteps(r.moves, me, ctx.plan) };
   const L = losses(r);
   const mine = (i) => (i % 2 === 0) === (me === "white");
   const myErrors = L.filter((x) => x.kind && mine(x.ply) && x.kind !== "inaccuracy");
@@ -149,9 +156,9 @@ export async function renderReview(view, ctx, id) {
 
   view.innerHTML = `<div class="wrap">
     <section class="rv-head">
-      <a href="#games" class="small">← All games</a>
-      <h1>${RESULT[res]} vs ${esc(opp.name)} <span class="small">${esc(opp.rating ?? "")}</span></h1>
-      <p class="lede">${esc(me === "white" ? "White" : "Black")} · ${esc(r.speed || "")} · ${day(r.createdAt)} · ${esc(r.opening?.name || "")} · <a href="https://lichess.org/${esc(r.id)}" target="_blank" rel="noopener">Lichess</a></p>
+      <a href="${opts.back || "#games"}" class="small">← ${opts.backLabel || "All games"}</a>
+      <h1>${r.speed === "practice" ? `Practice game as ${me === "white" ? "White" : "Black"}` : `${RESULT[res]} vs ${esc(opp.name)} <span class="small">${esc(opp.rating ?? "")}</span>`}</h1>
+      <p class="lede">${esc(me === "white" ? "White" : "Black")} · ${esc(r.speed || "")} · ${day(r.createdAt)} · ${esc(r.opening?.name || "")} · ${r.id ? `<a href="https://lichess.org/${esc(r.id)}" target="_blank" rel="noopener">Lichess</a>` : "practice game"}</p>
     </section>
     <section class="rv">
       <div class="rv-board">
@@ -192,7 +199,8 @@ export async function renderReview(view, ctx, id) {
     view.querySelectorAll("#moves button").forEach((b) => b.toggleAttribute("aria-current", +b.dataset.ply === cur));
     const step = p.steps.find((s) => s.ply === cur - 1);
     let text = cur ? `After ${moveLabel(cur - 1, r.moves[cur - 1])}` : "Start position";
-    if (step?.kind === "off" || step?.kind === "order") text += ` — off plan: ${step.note}`;
+    if (step?.kind === "off") text += ` — off plan: ${step.note}`;
+    else if (step?.note?.startsWith("decision")) text += ` — ${step.note}`;
     else if (step?.kind === "plan") text += " — plan move";
     if (shapes.length) text += `. Next you played ${r.moves[cur]} (red); Stockfish prefers ${r.best[cur]} (green).`;
     cap.textContent = text;
