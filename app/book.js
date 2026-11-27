@@ -48,6 +48,31 @@ export function replies(fen, bench) {
   return raw.map((r) => ({ ...r, share: r.n / tot })).filter((r) => r.share > 0).sort((a, b) => b.share - a.share);
 }
 
+// Rows for any position in the book (opponent or your move): [uci, san, [count per level]]
+const rowsAt = (fen) => BOOK?.opp[key(fen)] || BOOK?.us[key(fen)]?.lv || null;
+
+// Level choices for the Explore tab: [{id, label}]; "bench" is the blended target level.
+export function levelChoices(rating, bench) {
+  const lv = BOOK?.levels || [];
+  const own = lv.filter((x) => x !== "masters" && x <= rating).at(-1);
+  const out = [];
+  if (own != null) out.push({ id: lv.indexOf(own), label: `Your level (${own}–${own + 199})` });
+  out.push({ id: "bench", label: `Target ${bench} (your rating + 200)` });
+  lv.forEach((x, i) => { if (x !== "masters" && x !== own) out.push({ id: i, label: `${x}–${x === 2500 ? "" : x + 199}` }); });
+  if (lv.includes("masters")) out.push({ id: lv.indexOf("masters"), label: "Masters (2200+ over the board)" });
+  return out;
+}
+
+// Moves played here at one level: [{uci, san, share, n}], most common first.
+export function movesAt(fen, level, bench) {
+  const rows = rowsAt(fen);
+  if (!rows) return [];
+  const w = level === "bench" ? weights(bench) : { [level]: 1 };
+  const raw = rows.map(([uci, san, counts]) => ({ uci, san, n: Object.entries(w).reduce((a, [i, wt]) => a + wt * (counts[i] || 0), 0) }));
+  const tot = raw.reduce((a, r) => a + r.n, 0) || 1;
+  return raw.map((r) => ({ ...r, share: r.n / tot })).filter((r) => r.n > 0).sort((a, b) => b.n - a.n);
+}
+
 export function pickReply(fen, bench, commonOnly) {
   let rs = replies(fen, bench);
   if (!rs.length) return null;

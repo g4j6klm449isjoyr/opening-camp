@@ -1,6 +1,7 @@
 import { Chessground } from "./vendor/chessground.min.js";
 import { renderGames, renderReview } from "./games.js";
 import { renderTrain } from "./train.js";
+import { renderExplore } from "./explore.js";
 import { loadBook, forkList, fixList, decisions, decide, explored } from "./book.js";
 
 const view = document.getElementById("view");
@@ -23,9 +24,9 @@ function saveChoices(c) {
   try { localStorage.setItem(STORE, JSON.stringify(c)); } catch { /* private mode: choices last this session */ }
 }
 let choices = loadChoices();
-let keyHandler = null;
+let keyHandler = null, leaveHandler = null;
 addEventListener("keydown", (e) => keyHandler?.(e));
-const ctx = () => ({ plan: { ...DATA.plan, ...Object.fromEntries(Object.entries(choices).filter(([, v]) => v)) }, onKey: (f) => { keyHandler = f; } });
+const ctx = () => ({ plan: { ...DATA.plan, ...Object.fromEntries(Object.entries(choices).filter(([, v]) => v)) }, onKey: (f) => { keyHandler = f; }, onLeave: (f) => { leaveHandler = f; } });
 
 function toast(msg) {
   const t = document.createElement("div");
@@ -251,14 +252,16 @@ view.addEventListener("click", async (ev) => {
 /* ------------------------------------------------------------------ router */
 function route() {
   const h = location.hash.replace("#", "") || "report";
-  const [tab, arg] = h.split("/");
+  const [tab, arg] = h.startsWith("x") && (h === "x" || h.startsWith("x-")) ? ["explore", h.slice(2)] : h.split("/");
   keyHandler = null;
+  leaveHandler?.(); leaveHandler = null;
   const t = tab === "game" ? "games" : tab;
   document.querySelectorAll(".tabs a").forEach((a) => a.toggleAttribute("aria-current", false));
   const cur = document.querySelector(`.tabs a[data-tab="${t}"]`) || document.querySelector('.tabs a[data-tab="report"]');
   cur.setAttribute("aria-current", "page");
   if (tab === "game" && arg) renderReview(view, ctx(), arg);
   else if (cur.dataset.tab === "train") renderTrain(view, ctx());
+  else if (cur.dataset.tab === "explore") renderExplore(view, ctx(), arg ? arg.split("-").filter(Boolean) : []);
   else if (cur.dataset.tab === "games") renderGames(view, ctx());
   else if (cur.dataset.tab === "decide") loadBook().then(renderDecide);
   else renderReport();

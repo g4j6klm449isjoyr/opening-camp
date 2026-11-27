@@ -168,6 +168,7 @@ export async function renderReviewData(view, ctx, r, opts = {}) {
           <button class="btn ghost" data-go="first" aria-label="Start">⏮</button><button class="btn ghost" data-go="prev" aria-label="Previous move">◀</button>
           <button class="btn ghost" data-go="next" aria-label="Next move">▶</button><button class="btn ghost" data-go="last" aria-label="End">⏭</button>
         </div>
+        <button class="btn ghost" id="rv-explore" style="margin-top:8px">Explore this position</button>
         <p class="cap" id="rv-cap"></p>
       </div>
       <div class="rv-side">
@@ -233,6 +234,7 @@ export async function renderReviewData(view, ctx, r, opts = {}) {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.ply) show(+b.dataset.ply);
+    else if (b.id === "rv-explore") location.hash = "x" + uci.slice(0, cur).map((u) => "-" + u).join("");
     else if (b.dataset.go) show({ first: 0, prev: cur - 1, next: cur + 1, last: r.moves.length }[b.dataset.go]);
   });
   ctx.onKey((e) => { if (e.key === "ArrowLeft") show(cur - 1); if (e.key === "ArrowRight") show(cur + 1); });

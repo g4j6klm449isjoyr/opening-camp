@@ -1,0 +1,196 @@
+// Explore: a free analysis board over your lines. Move either side, pick the replies real
+// players choose, look at Stockfish, and leave questions on any position for Claude.
+import { Chessground } from "./vendor/chessground.min.js";
+import { Chess } from "./vendor/chess.js";
+import { getEngine } from "./engine.js";
+import { loadBook, benchmark, movesAt, levelChoices, expected, key } from "./book.js";
+import { moveLabel } from "./plan.js";
+
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ARTIFACT_URL = "https://claude.ai/artifact/NjidkdgqgmH5zF5hQUGXpA";
+const PREF = "oc.explore.v1";
+const prefs = () => { try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch { return {}; } };
+const savePrefs = (p) => { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch { /* */ } };
+export const pathHash = (ucis) => "x" + (ucis.length ? "-" + ucis.join("-") : "");
+
+// Questions live in the artifact's database (Claude reads them later); elsewhere we link there.
+let dbP = null;
+const questionsDb = () => (dbP ||= (window.claude?.use ? window.claude.use("db").catch(() => null) : Promise.resolve(null)));
+
+export async function renderExplore(view, ctx, ucisIn = []) {
+  await loadBook();
+  const { rating, bench } = await benchmark();
+  const p = { you: "white", engine: true, level: "bench", ...prefs() };
+  const LV = levelChoices(rating, bench);
+  if (!LV.some((l) => l.id === p.level)) p.level = "bench";
+  const S = { line: [], cur: 0, alts: {}, token: 0 };
+  // replay the incoming path
+  { const g = new Chess(); for (const u of ucisIn) { try { const m = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); S.line.push({ san: m.san, uci: u }); } catch { break; } } S.cur = S.line.length; }
+  if (ucisIn.length && !prefs().you) p.you = "white";
+
+  view.innerHTML = `<div class="wrap">
+    <section class="tr-head">
+      <h1>Explore</h1>
+      <p class="lede">Move either side, choose the replies real players at ${bench} make, check Stockfish, and leave a question on any position for Claude.</p>
+      <div class="tr-opts">
+        <div class="seg" role="group" aria-label="You are">${["white", "black"].map((c) => `<button class="btn ${p.you === c ? "" : "ghost"}" data-you="${c}">I'm ${c === "white" ? "White" : "Black"}</button>`).join("")}</div>
+        <label class="chk"><input type="checkbox" id="ex-engine" ${p.engine ? "checked" : ""}> Engine</label>
+        <button class="btn ghost" id="ex-reset">Start position</button>
+      </div>
+    </section>
+    <section class="rv tr">
+      <div class="rv-board"><div class="board" id="ex-board"></div>
+        <div class="nav"><button class="btn ghost" data-go="first" aria-label="Start">⏮</button><button class="btn ghost" data-go="prev" aria-label="Back">◀</button>
+          <button class="btn ghost" data-go="next" aria-label="Forward">▶</button><button class="btn ghost" data-go="last" aria-label="End">⏭</button></div>
+        <div class="moves" id="ex-moves"></div>
+      </div>
+      <div class="rv-side">
+        <div class="pcard" id="ex-node"></div>
+        <div class="pcard" id="ex-engine-card"></div>
+        <div class="pcard" id="ex-q"></div>
+      </div>
+    </section></div>`;
+
+  const nodeEl = view.querySelector("#ex-node"), engEl = view.querySelector("#ex-engine-card"), qEl = view.querySelector("#ex-q");
+  const g = () => { const c = new Chess(); S.line.slice(0, S.cur).forEach((m) => c.move(m.san)); return c; };
+  const sans = () => S.line.slice(0, S.cur).map((m) => m.san);
+  const ucis = () => S.line.slice(0, S.cur).map((m) => m.uci);
+  const prefix = () => ucis().join("-");
+
+  const cg = Chessground(view.querySelector("#ex-board"), {
+    orientation: p.you, coordinates: true, movable: { free: false, showDests: true, events: { after: (o, d) => play(o + d) } },
+    drawable: { enabled: true }, premovable: { enabled: false },
+  });
+
+  function play(uci) {
+    const c = g();
+    let m;
+    try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || "q" }); } catch { draw(); return; }
+    const u = m.from + m.to + (m.promotion || "");
+    if (S.line[S.cur]?.uci !== u) {
+      if (S.line[S.cur]) (S.alts[prefix()] ||= new Set()).add(JSON.stringify(S.line[S.cur]));
+      S.line = S.line.slice(0, S.cur).concat([{ san: m.san, uci: u }]);
+    }
+    S.cur++;
+    draw();
+  }
+
+  function draw() {
+    const c = g(), turn = c.turn() === "w" ? "white" : "black";
+    const dests = new Map();
+    for (const m of c.moves({ verbose: true })) dests.set(m.from, [...(dests.get(m.from) || []), m.to]);
+    const last = S.line[S.cur - 1];
+    const exp = turn === p.you ? expected(sans(), p.you, ctx.plan) : null;
+    const shapes = [];
+    exp?.moves.forEach((san) => { try { const m = new Chess(c.fen()).move(san); shapes.push({ orig: m.from, dest: m.to, brush: "blue" }); } catch { /* */ } });
+    cg.set({ fen: c.fen(), turnColor: turn, orientation: p.you, lastMove: last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined, check: c.inCheck(),
+      movable: { color: turn, dests }, drawable: { autoShapes: shapes } });
+    try { history.replaceState(null, "", "#" + pathHash(ucis())); } catch { /* */ }
+
+    // move list
+    view.querySelector("#ex-moves").innerHTML = S.line.map((m, i) => `<button data-ply="${i + 1}" class="mv-b" ${i + 1 === S.cur ? "aria-current" : ""}>${i % 2 === 0 ? `<i>${i / 2 + 1}.</i>` : ""}${esc(m.san)}</button>`).join("") || `<span class="small">Make a move, or pick one from the lists.</span>`;
+
+    // node panel: whose move, gameplan or real replies, alternatives
+    const here = S.cur ? `After ${moveLabel(S.cur - 1, S.line[S.cur - 1].san)}` : "Start position";
+    let html = `<span class="small">${esc(here)} · ${turn === p.you ? "your move" : "opponent to move"}</span>`;
+    if (turn === p.you) {
+      if (exp) {
+        const label = { plan: "Your sequence says", fix: "Gameplan (Stockfish-corrected)", decided: "You chose", fork: "Decision point: equal options" }[exp.kind];
+        html += `<h3>${label}</h3><div class="mlist">${exp.moves.map((s) => `<button class="mchip" data-san="${esc(s)}">${esc(s)}</button>`).join("")}</div>`;
+      } else html += `<p class="small">Your sequence has nothing more to say here: you're past the setup or off the plan.</p>`;
+    }
+    const rs = movesAt(c.fen(), p.level, bench);
+    html += `<div class="lvl"><label for="ex-level" class="small">${turn === p.you ? "What others play here" : "Replies"} at</label>
+      <select id="ex-level">${LV.map((l) => `<option value="${l.id}" ${String(l.id) === String(p.level) ? "selected" : ""}>${esc(l.label)}</option>`).join("")}</select></div>`;
+    html += rs.length
+      ? `<div class="rlist">${rs.slice(0, 8).map((r) => `<button class="rrow" data-san="${esc(r.san)}"><b>${esc(r.san)}</b><span class="rbar"><i style="width:${(100 * r.share).toFixed(0)}%"></i></span><span>${(100 * r.share).toFixed(0)}%</span></button>`).join("")}</div>
+         <p class="small">${Math.round(rs.reduce((a, r) => a + r.n, 0)).toLocaleString()} games</p>`
+      : `<p class="small">No game data for this position at this level (rare, or outside your lines). You can still move any piece.</p>`;
+    const alts = [...(S.alts[prefix()] || [])].map((j) => JSON.parse(j)).filter((m) => m.uci !== S.line[S.cur]?.uci);
+    if (alts.length) html += `<p class="small" style="margin-top:8px">Also looked at here: ${alts.map((m) => `<button class="mchip" data-san="${esc(m.san)}">${esc(m.san)}</button>`).join(" ")}</p>`;
+    nodeEl.innerHTML = html;
+    runEngine(c);
+    showQuestions(c);
+  }
+
+  async function runEngine(c) {
+    if (!p.engine) { engEl.innerHTML = `<span class="small">Engine off.</span>`; return; }
+    if (c.isGameOver()) { engEl.innerHTML = `<span class="small">Game over.</span>`; return; }
+    const t = ++S.token;
+    engEl.innerHTML = `<span class="small">Stockfish thinking…</span>`;
+    const ls = await getEngine().lines(c.fen(), 14, 3);
+    if (t !== S.token) return;
+    const sign = c.turn() === "w" ? 1 : -1;
+    const fmt = (l) => (l.mate != null ? `#${sign * l.mate}` : `${(sign * l.cp / 100 >= 0 ? "+" : "")}${(sign * l.cp / 100).toFixed(2)}`);
+    engEl.innerHTML = `<span class="small">Stockfish, depth 14 · + is good for White</span>` + ls.map((l) => {
+      const cc = new Chess(c.fen());
+      const pv = [];
+      for (const u of l.pv.slice(0, 8)) { try { pv.push(cc.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san); } catch { break; } }
+      return `<button class="eline" data-uci="${esc(l.pv[0])}"><b>${fmt(l)}</b> <span>${esc(pv.join(" "))}</span></button>`;
+    }).join("");
+  }
+
+  // ---------------------------------------------------------------- questions
+  let qUnsub = null, allQs = [];
+  async function startQuestions() {
+    const db = await questionsDb();
+    if (!db) return;
+    let timer = setTimeout(() => { qEl.querySelector(".qnote")?.replaceChildren(document.createTextNode("Questions can't be reached right now.")); }, 10000);
+    qUnsub = db.collection("questions").orderBy("createdAt", "desc").limit(500).onSnapshot((snap) => {
+      if (!snap.fromCache) clearTimeout(timer);
+      allQs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      showQuestions(g());
+    }, () => clearTimeout(timer));
+  }
+  async function showQuestions(c) {
+    const db = await questionsDb();
+    const k = key(c.fen());
+    if (!db) {
+      qEl.innerHTML = `<h3>Question for Claude</h3><p class="small">Questions are saved in the Claude version of this app, where Claude can read them.
+        <a href="${ARTIFACT_URL}#${pathHash(ucis())}" target="_blank" rel="noopener">Ask about this position there</a>.</p>`;
+      return;
+    }
+    const mine = allQs.filter((q) => q.key === k);
+    const open = allQs.filter((q) => !q.answer).length;
+    qEl.innerHTML = `<h3>Question for Claude</h3>
+      <form id="qform"><textarea id="qtext" rows="3" placeholder="e.g. Why is Bf5 bad here? What's the plan if they play h4?"></textarea>
+      <button class="btn">Save question</button></form>
+      <p class="small qnote">${allQs.length ? `${open} open question${open === 1 ? "" : "s"} in total. Ask Claude in chat to answer them.` : "Saved questions stay with this position; ask Claude in chat to go through them."}</p>
+      ${mine.map((q) => `<div class="qa"><p><b>Q:</b> ${esc(q.text)}</p>${q.answer ? `<p><b>Claude:</b> ${esc(q.answer)}</p>` : `<p class="small">Waiting for an answer</p>`}</div>`).join("")}
+      ${allQs.length ? `<details><summary class="small">All questions</summary>${allQs.map((q) => `<a class="qlink" href="#${esc(q.path)}">${esc(q.moveText || "Start")}: ${esc(q.text)}${q.answer ? " ✓" : ""}</a>`).join("")}</details>` : ""}`;
+    qEl.querySelector("#qform").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = qEl.querySelector("#qtext").value.trim();
+      if (!text) return;
+      const btn = qEl.querySelector("#qform button");
+      btn.disabled = true;
+      try {
+        await db.collection("questions").add({ key: k, fen: c.fen(), path: pathHash(ucis()), you: p.you,
+          moveText: sans().map((s, i) => (i % 2 === 0 ? `${i / 2 + 1}.${s}` : s)).join(" "), text, createdAt: Date.now() });
+        qEl.querySelector("#qtext").value = "";
+      } catch (err) { qEl.querySelector(".qnote").textContent = `Couldn't save: ${err?.code || "error"}.`; }
+      btn.disabled = false;
+    });
+  }
+
+  view.querySelector(".rv").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.closest("form")) return;
+    if (b.dataset.ply) { S.cur = +b.dataset.ply; draw(); }
+    else if (b.dataset.go) { S.cur = Math.max(0, Math.min(S.line.length, { first: 0, prev: S.cur - 1, next: S.cur + 1, last: S.line.length }[b.dataset.go])); draw(); }
+    else if (b.dataset.san) { const m = new Chess(g().fen()).move(b.dataset.san); play(m.from + m.to + (m.promotion || "")); }
+    else if (b.dataset.uci) play(b.dataset.uci);
+  });
+  view.querySelector(".tr-head").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.you) { p.you = b.dataset.you; savePrefs(p); view.querySelectorAll("[data-you]").forEach((x) => x.classList.toggle("ghost", x !== b)); draw(); }
+    if (b.id === "ex-reset") { S.line = []; S.cur = 0; draw(); }
+  });
+  nodeEl.addEventListener("change", (e) => { if (e.target.id === "ex-level") { p.level = e.target.value === "bench" ? "bench" : +e.target.value; savePrefs(p); draw(); } });
+  view.querySelector("#ex-engine").addEventListener("change", (e) => { p.engine = e.target.checked; savePrefs(p); draw(); });
+  ctx.onKey((e) => { if (e.key === "ArrowLeft" && S.cur > 0) { S.cur--; draw(); } if (e.key === "ArrowRight" && S.cur < S.line.length) { S.cur++; draw(); } });
+  ctx.onLeave?.(() => qUnsub?.());
+  draw();
+  startQuestions();
+}

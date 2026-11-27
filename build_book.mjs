@@ -48,8 +48,21 @@ export function weights(bench, buckets) {
 
 // ---------------------------------------------------------------- explorer
 let calls = 0;
+const CACHE_FILE = join(ROOT, "analysis/explorer_cache.json");
+const CACHE = existsSync(CACHE_FILE) ? JSON.parse(readFileSync(CACHE_FILE, "utf8")) : {};
+const saveCache = () => writeFileSync(CACHE_FILE, JSON.stringify(CACHE));
 async function explore(uciMoves, bucket) {
-  const url = `https://explorer.lichess.org/lichess?variant=standard&speeds=${SPEEDS}&ratings=${bucket}&moves=15&topGames=0&recentGames=0&play=${uciMoves.join(",")}`;
+  const url = bucket === "masters"
+    ? `https://explorer.lichess.org/masters?moves=15&topGames=0&play=${uciMoves.join(",")}`
+    : `https://explorer.lichess.org/lichess?variant=standard&speeds=${SPEEDS}&ratings=${bucket}&moves=15&topGames=0&recentGames=0&play=${uciMoves.join(",")}`;
+  const hit = CACHE[url];
+  if (hit && Date.now() - hit.t < 30 * 864e5) return hit.d;
+  const d = await fetchExplorer(url);
+  CACHE[url] = { t: Date.now(), d };
+  if (calls % 25 === 0) saveCache();
+  return d;
+}
+async function fetchExplorer(url) {
   for (let attempt = 0; attempt < 6; attempt++) {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${TOKEN}` } });
     calls++;
@@ -101,8 +114,25 @@ class Engine {
 }
 
 // ---------------------------------------------------------------- tree walk
-async function build(bench) {
-  const buckets = bucketsFor(bench);
+async function build(bench, rating) {
+  const own = BUCKETS.filter((b) => b <= rating).at(-1);
+  const buckets = [...new Set([own, ...bucketsFor(bench)])].sort((a, b) => a - b);
+  const LEVELS = [...buckets, "masters"];
+  // counts of every move at every level: {moves: Map uci->san, counts: uci->[n per level], totals: [n per level]}
+  async function levels(ucis) {
+    const moves = new Map(), counts = {}, totals = [];
+    for (const [i, lv] of LEVELS.entries()) {
+      const d = await explore(ucis, lv);
+      totals[i] = d.white + d.draws + d.black;
+      for (const m of d.moves) {
+        if (!moves.has(m.uci)) moves.set(m.uci, m.san);
+        (counts[m.uci] ||= LEVELS.map(() => 0))[i] = m.white + m.draws + m.black;
+      }
+    }
+    // keep moves with at least 1% at some level
+    const kept = [...moves.keys()].filter((u) => counts[u].some((n, i) => totals[i] && n / totals[i] >= KEEP_SHARE));
+    return { moves, counts, totals, rows: kept.map((u) => [u, moves.get(u), counts[u]]) };
+  }
   const w = weights(bench, buckets);
   const engine = new Engine(ENGINE);
   const opp = {}, us = {};
@@ -121,6 +151,7 @@ async function build(bench) {
       if (!planSan) return;
       const node = { plan: planSan, visited: true };
       us[k] = node;
+      node.lv = (await levels(ucis)).rows;
       const planUci = (() => { const m = new Chess(g.fen()).move(planSan); return m.from + m.to + (m.promotion || ""); })();
       const top = await engine.analyse(g.fen(), { multipv: 3 });
       const planEval = top.find((t) => t.uci === planUci) || (await engine.analyse(g.fen(), { multipv: 1, searchmoves: planUci }))[0];
@@ -146,23 +177,13 @@ async function build(bench) {
     }
 
     if (opp[k]) return;
-    const counts = {};
-    const moves = new Map();
-    let total = 0;
-    for (const b of buckets) {
-      const d = await explore(ucis, b);
-      for (const m of d.moves) {
-        const n = m.white + m.draws + m.black;
-        if (!moves.has(m.uci)) moves.set(m.uci, m.san);
-        (counts[m.uci] ||= {})[b] = n;
-      }
-      if (w[b]) total += w[b] * (d.white + d.draws + d.black);
-    }
+    const L = await levels(ucis);
+    const total = buckets.reduce((a, b) => a + (w[b] || 0) * L.totals[LEVELS.indexOf(b)], 0);
     if (total < MIN_GAMES) return;
-    const share = (u) => Object.entries(w).reduce((a, [b, wt]) => a + wt * ((counts[u]?.[b] || 0)), 0) / total;
-    const kept = [...moves.keys()].filter((u) => share(u) >= KEEP_SHARE);
-    // store raw per-bucket counts so the app can re-mix at any benchmark in range
-    opp[k] = kept.map((u) => [u, moves.get(u), buckets.map((b) => counts[u]?.[b] || 0)]);
+    const share = (u) => buckets.reduce((a, b) => a + (w[b] || 0) * (L.counts[u]?.[LEVELS.indexOf(b)] || 0), 0) / total;
+    const kept = L.rows.map((r) => r[0]);
+    const moves = L.moves;
+    opp[k] = L.rows;
     process.stdout.write(`\r${Object.keys(opp).length} opponent nodes, ${Object.keys(us).length} own, ${calls} explorer calls`);
     for (const u of kept) {
       const s = share(u);
@@ -175,7 +196,8 @@ async function build(bench) {
   await walk("black", [], [], 1);
   engine.quit();
   for (const n of Object.values(us)) delete n.visited;
-  return { buckets, opp, us };
+  saveCache();
+  return { buckets, levels: LEVELS, own, opp, us };
 }
 
 const force = process.argv.includes("--force");
@@ -190,7 +212,7 @@ if (!force && existsSync(OUT)) {
   }
 }
 console.log(`rating ${rating} -> benchmark ${bench}; building...`);
-const book = await build(bench);
+const book = await build(bench, rating);
 writeFileSync(OUT, JSON.stringify({ built: new Date().toISOString(), rating, bench, speeds: SPEEDS, mids: MID, plan: PLAN, ...book }));
 console.log(`\nwrote ${OUT}: ${Object.keys(book.opp).length} opponent nodes, ${Object.keys(book.us).length} own nodes, ` +
   `${Object.values(book.us).filter((n) => n.fix).length} fixes, ${Object.values(book.us).filter((n) => n.fork).length} decision points`);

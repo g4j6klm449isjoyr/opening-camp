@@ -2,7 +2,7 @@
 // Every move gets immediate feedback: off gameplan, decision points, and engine mistakes.
 import { Chessground } from "./vendor/chessground.min.js";
 import { Chess } from "./vendor/chess.js";
-import { Engine } from "./engine.js";
+import { getEngine } from "./engine.js";
 import { loadBook, benchmark, replies, pickReply, expected, decide, decisions, explored, noteExplored, key } from "./book.js";
 import { moveLabel } from "./plan.js";
 import { renderReviewData } from "./games.js";
@@ -18,7 +18,7 @@ export async function renderTrain(view, ctx) {
   const book = await loadBook();
   const { rating, bench } = await benchmark();
   const p = { color: "white", common: true, hints: false, ...prefs() };
-  engine ||= new Engine();
+  engine = getEngine();
 
   view.innerHTML = `<div class="wrap">
     <section class="tr-head">
@@ -35,7 +35,7 @@ export async function renderTrain(view, ctx) {
     </section>
     <section class="rv tr">
       <div class="rv-board"><div class="board" id="tr-board"></div>
-        <div class="nav"><button class="btn ghost" id="takeback">Take back</button><button class="btn ghost" id="finish">End &amp; review</button><span></span><span></span></div>
+        <div class="nav"><button class="btn ghost" id="takeback">Take back</button><button class="btn ghost" id="finish">End &amp; review</button><button class="btn ghost" id="to-explore">Explore here</button><span></span></div>
       </div>
       <div class="rv-side">
         <div class="pcard" id="status"></div>
