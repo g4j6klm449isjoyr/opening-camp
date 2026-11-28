@@ -1,7 +1,7 @@
 // Offline support: app shell cache-first, game data network-first.
-const CACHE = "oc-v7";
+const CACHE = "oc-v8";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "manifest.webmanifest",
-  "vendor/chessground.min.js", "vendor/chess.js", "plan.js", "games.js", "book.js", "engine.js", "train.js", "explore.js", "verify.js", "log.js", "evalbar.js", "note.js", "vendor/stockfish.js", "vendor/stockfish.wasm", "vendor/chessground.base.css", "vendor/chessground.brown.css",
+  "vendor/chessground.min.js", "vendor/chess.js", "plan.js", "games.js", "book.js", "engine.js", "train.js", "explore.js", "verify.js", "log.js", "evalbar.js", "note.js", "secondary.js", "vendor/stockfish.js", "vendor/stockfish.wasm", "vendor/chessground.base.css", "vendor/chessground.brown.css",
   "vendor/chessground.cburnett.css", "icons/icon-192.png", "data/app-data.json"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) =>

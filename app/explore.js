@@ -3,7 +3,8 @@
 import { Chessground } from "./vendor/chessground.min.js";
 import { Chess } from "./vendor/chess.js";
 import { getEngine } from "./engine.js";
-import { loadBook, benchmark, movesAt, levelChoices, expected, key } from "./book.js";
+import { loadBook, benchmark, movesAt, levelChoices, expected, key, secondaryData } from "./book.js";
+import { OPENINGS } from "./secondary.js";
 import { moveLabel } from "./plan.js";
 import { verifiedExpected } from "./verify.js";
 import { log } from "./log.js";
@@ -24,7 +25,10 @@ const questionsDb = () => (dbP ||= (window.claude?.use ? window.claude.use("db")
 export async function renderExplore(view, ctx, ucisIn = []) {
   await loadBook();
   const { rating, bench } = await benchmark();
-  const p = { you: "white", engine: true, level: "bench", ...prefs() };
+  const p = { you: "white", engine: true, level: "bench", sec: null, ...prefs() };
+  if (p.sec && !OPENINGS.some((o) => o.id === p.sec)) p.sec = null;
+  const secOf = () => OPENINGS.find((o) => o.id === p.sec);
+  const secData = (id) => secondaryData().openings.find((o) => o.id === id);
   const LV = levelChoices(rating, bench);
   if (!LV.some((l) => l.id === p.level)) p.level = "bench";
   const S = { line: [], cur: 0, alts: {}, token: 0, planToken: 0 };
@@ -37,6 +41,11 @@ export async function renderExplore(view, ctx, ucisIn = []) {
       <h1>Explore</h1>
       <p class="lede">Move either side, choose the replies real players at ${bench} make, check Stockfish, and leave a question on any position for Claude.</p>
       <div class="tr-opts">
+        <label class="lvl"><span class="small">Openings</span>
+          <select id="ex-open"><option value="">My repertoire</option>
+            <optgroup label="Secondary openings: White">${OPENINGS.filter((o) => o.color === "white").map((o) => `<option value="${o.id}" ${p.sec === o.id ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</optgroup>
+            <optgroup label="Secondary openings: Black">${OPENINGS.filter((o) => o.color === "black").map((o) => `<option value="${o.id}" ${p.sec === o.id ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</optgroup>
+          </select></label>
         <div class="seg" role="group" aria-label="You are">${["white", "black"].map((c) => `<button class="btn ${p.you === c ? "" : "ghost"}" data-you="${c}">I'm ${c === "white" ? "White" : "Black"}</button>`).join("")}</div>
         <label class="chk"><input type="checkbox" id="ex-engine" ${p.engine ? "checked" : ""}> Engine lines</label>
         <button class="btn ghost" id="ex-reset">Start position</button>
@@ -98,7 +107,8 @@ export async function renderExplore(view, ctx, ucisIn = []) {
     // node panel: whose move, gameplan or real replies, alternatives
     const here = S.cur ? `After ${moveLabel(S.cur - 1, S.line[S.cur - 1].san)}` : "Start position";
     let html = `<span class="small">${esc(here)} · ${turn === p.you ? "your move" : "opponent to move"}</span>`;
-    if (turn === p.you) html += `<div id="ex-plan"><span class="small">Checking your gameplan move with Stockfish…</span></div>`;
+    if (p.sec) html += secCard(c);
+    else if (turn === p.you) html += `<div id="ex-plan"><span class="small">Checking your gameplan move with Stockfish…</span></div>`;
     const rs = movesAt(c.fen(), p.level, bench);
     html += `<div class="lvl"><label for="ex-level" class="small">${turn === p.you ? "What others play here" : "Replies"} at</label>
       <select id="ex-level">${LV.map((l) => `<option value="${l.id}" ${String(l.id) === String(p.level) ? "selected" : ""}>${esc(l.label)}</option>`).join("")}</select></div>`;
@@ -109,9 +119,37 @@ export async function renderExplore(view, ctx, ucisIn = []) {
     const alts = [...(S.alts[prefix()] || [])].map((j) => JSON.parse(j)).filter((m) => m.uci !== S.line[S.cur]?.uci);
     if (alts.length) html += `<p class="small" style="margin-top:8px">Also looked at here: ${alts.map((m) => `<button class="mchip" data-san="${esc(m.san)}">${esc(m.san)}</button>`).join(" ")}</p>`;
     nodeEl.innerHTML = html;
-    if (turn === p.you) fillPlan(c);
+    if (turn === p.you && !p.sec) fillPlan(c);
     runEngine(c);
     showQuestions(c);
+  }
+
+  // secondary opening card: what it is, how it scores at your levels, and the traps that work
+  function secCard(c) {
+    const op = secOf(), d = secData(op.id);
+    const line = op.line.split(" "), here = sans();
+    const onLine = here.length <= line.length ? line.slice(0, here.length).join() === here.join() : here.slice(0, line.length).join() === line.join();
+    const nextLine = onLine && here.length < line.length ? line[here.length] : null;
+    const lineText = line.map((s, i) => (i % 2 === 0 ? `${i / 2 + 1}.${s}` : s)).join(" ");
+    let h = `<div class="sec"><h3>${esc(op.name)} <span class="small">(you play ${op.color})</span></h3><p class="small">${esc(op.why)}</p>
+      <p class="small">Start line: <button class="mchip" data-secline="1">${esc(lineText)}</button></p>`;
+    if (nextLine) h += `<p>Next move of the line: <button class="mchip" data-san="${esc(nextLine)}">${esc(nextLine)}</button></p>`;
+    if (!d) return h + `<p class="small">Real-game data and traps for this opening are still being built. Stockfish works now.</p></div>`;
+    const sc = d.score.filter((s) => s.games >= 200);
+    if (sc.length) h += `<p class="small">Your score with it on Lichess: ${sc.map((s) => `${s.level === "masters" ? "Masters" : s.level + "–" + (s.level + 199)}: <b>${s.score}%</b>`).join(" · ")}</p>`;
+    const traps = d.traps.filter((t) => t.sans.join() === here.join() || t.sans.slice(0, here.length).join() === here.join());
+    if (d.traps.length) {
+      h += `<h3>Traps that work at your level</h3>` + (traps.length ? traps.map((t, i) => {
+        const at = moveLabel(t.sans.length, t.san);
+        return `<button class="eline" data-trap="${d.traps.indexOf(t)}"><b>${esc(at)}?</b> <span>${Math.round(100 * t.share)}% of players at ${bench} play it · costs them ${Math.round(t.loss)} points · punish: <b>${esc(t.punish || "?")}</b></span></button>`;
+      }).join("") : `<p class="small">None further down this line.</p>`);
+    }
+    return h + `</div>`;
+  }
+  function loadLine(list) {
+    const c = new Chess(); S.line = [];
+    for (const s of list) { const m = c.move(s); S.line.push({ san: m.san, uci: m.from + m.to + (m.promotion || "") }); }
+    S.cur = S.line.length; draw();
   }
 
   async function fillPlan(c) {
@@ -208,6 +246,8 @@ export async function renderExplore(view, ctx, ucisIn = []) {
     else if (b.dataset.go) { S.cur = Math.max(0, Math.min(S.line.length, { first: 0, prev: S.cur - 1, next: S.cur + 1, last: S.line.length }[b.dataset.go])); draw(); }
     else if (b.dataset.san) { const m = new Chess(g().fen()).move(b.dataset.san); play(m.from + m.to + (m.promotion || "")); }
     else if (b.dataset.uci) play(b.dataset.uci);
+    else if (b.dataset.secline) loadLine(secOf().line.split(" "));
+    else if (b.dataset.trap) { const t = secData(p.sec).traps[+b.dataset.trap]; loadLine([...t.sans, t.san]); }
   });
   view.querySelector(".tr-head").addEventListener("click", (e) => {
     const b = e.target.closest("button");
@@ -216,6 +256,12 @@ export async function renderExplore(view, ctx, ucisIn = []) {
     if (b.id === "ex-reset") { S.line = []; S.cur = 0; draw(); }
   });
   nodeEl.addEventListener("change", (e) => { if (e.target.id === "ex-level") { p.level = e.target.value === "bench" ? "bench" : +e.target.value; savePrefs(p); draw(); } });
+  view.querySelector("#ex-open").addEventListener("change", (e) => {
+    p.sec = e.target.value || null; savePrefs(p);
+    const op = secOf();
+    if (op) { p.you = op.color; view.querySelectorAll("[data-you]").forEach((x) => x.classList.toggle("ghost", x.dataset.you !== p.you)); loadLine(op.line.split(" ")); }
+    else { S.line = []; S.cur = 0; draw(); }
+  });
   view.querySelector("#ex-engine").addEventListener("change", (e) => { p.engine = e.target.checked; savePrefs(p); draw(); });
   ctx.onKey((e) => { if (e.key === "ArrowLeft" && S.cur > 0) { S.cur--; draw(); } if (e.key === "ArrowRight" && S.cur < S.line.length) { S.cur++; draw(); } });
   ctx.onLeave?.(() => qUnsub?.());

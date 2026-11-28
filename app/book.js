@@ -8,13 +8,23 @@ const DEC = "oc.decisions.v1", EXP = "oc.explored.v1", RATING = "oc.rating.v1";
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 
-let BOOK = null;
+let BOOK = null, SEC = null;
 export async function loadBook() {
   if (BOOK) return BOOK;
-  try { BOOK = await (await fetch("data/book.json", { cache: "no-cache" })).json(); }
-  catch { BOOK = { opp: {}, us: {}, buckets: [], mids: {}, bench: null }; }
+  const get = async (f) => { try { const r = await fetch(f, { cache: "no-cache" }); return r.ok ? await r.json() : null; } catch { return null; } };
+  const [b, s] = await Promise.all([get("data/book.json"), get("data/secondary.json")]);
+  BOOK = b || { opp: {}, us: {}, buckets: [], mids: {}, bench: null };
+  SEC = s || { openings: [], nodes: {} };
+  if (!BOOK.levels && SEC.levels) Object.assign(BOOK, { levels: SEC.levels, buckets: SEC.buckets, mids: SEC.mids });
+  // line the secondary counts up with the book's level order
+  if (SEC.levels && BOOK.levels && SEC.levels.join() !== BOOK.levels.join()) {
+    const idx = BOOK.levels.map((l) => SEC.levels.indexOf(l));
+    for (const n of Object.values(SEC.nodes)) n.lv = n.lv.map(([u, s2, c]) => [u, s2, idx.map((i) => (i < 0 ? 0 : c[i]))]);
+  }
   return BOOK;
 }
+// Secondary-opening data: {openings: [{id, name, color, line, why, score, traps}], nodes}
+export const secondaryData = () => SEC || { openings: [], nodes: {} };
 
 // Live benchmark = blitz rating + 200, in 50-point steps. Falls back to the last known rating.
 export async function benchmark() {
@@ -49,7 +59,7 @@ export function replies(fen, bench) {
 }
 
 // Rows for any position in the book (opponent or your move): [uci, san, [count per level]]
-const rowsAt = (fen) => BOOK?.opp[key(fen)] || BOOK?.us[key(fen)]?.lv || null;
+const rowsAt = (fen) => BOOK?.opp[key(fen)] || BOOK?.us[key(fen)]?.lv || SEC?.nodes[key(fen)]?.lv || null;
 
 // Level choices for the Explore tab: [{id, label}]; "bench" is the blended target level.
 export function levelChoices(rating, bench) {
