@@ -15,6 +15,10 @@ export const SYSTEMS = {
     rules: [(g) => {
       const b = g.get("f4"), o = g.get("d6");
       return b?.type === "b" && b.color === "w" && o?.type === "b" && o.color === "b" && !g.get("e5") ? "Bg3" : null;
+    }, (g) => {
+      // ...c4 locks the queenside: hit the chain at once with b3 (Stockfish's choice at every step)
+      const c4 = g.get("c4"), b2 = g.get("b2");
+      return c4?.type === "p" && c4.color === "b" && b2?.type === "p" && b2.color === "w" ? "b3" : null;
     }] },
   qg: { name: "Queen's Gambit", color: "w", first: ["d4"],
     targets: [T("p", "d4", "d4"), T("p", "c4", "c4"), T("n", "c3", "Nc3"), T("b", ["g5", "h4", "f4"], "Bg5"),

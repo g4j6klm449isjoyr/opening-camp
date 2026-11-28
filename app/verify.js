@@ -6,7 +6,7 @@ import { getEngine } from "./engine.js";
 import { expected, key } from "./book.js";
 import { log } from "./log.js";
 
-export const PLAN_TOLERANCE = 5;   // percentage points of winning chance
+export const PLAN_TOLERANCE = 3;   // percentage points of winning chance
 const wp = (cp) => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
 const cache = new Map();
 
