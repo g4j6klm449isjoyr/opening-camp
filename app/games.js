@@ -5,6 +5,7 @@ import { checkPlan, moveLabel } from "./plan.js";
 import { loadBook, gameplanSteps } from "./book.js";
 import { addEvalBar } from "./evalbar.js";
 import { setNode } from "./note.js";
+import { getEngine } from "./engine.js";
 
 const USER = "hawkmelee";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -121,7 +122,37 @@ export async function renderReview(view, ctx, id) {
       return;
     }
   }
-  renderReviewData(view, ctx, r);
+  if (!r.evals && r.moves.length && r.status !== "started" && r.status !== "created") r = await analyseHere(view, r);
+  if (r) renderReviewData(view, ctx, r);
+}
+
+// No engine data yet (sim PC not done, Lichess didn't analyse): run Stockfish here, once per game.
+async function analyseHere(view, r) {
+  const KEY = "oc.analysed.v1";
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* */ }
+  if (saved[r.id]) return { ...r, ...saved[r.id] };
+  const g = new Chess(), fens = [g.fen()];
+  for (const san of r.moves) { g.move(san); fens.push(g.fen()); }
+  view.innerHTML = `<div class="wrap"><section><h1>Analysing the game</h1><p class="lede">Stockfish is checking every move on this device: <b id="an-n">0</b> of ${fens.length} positions.</p></section></div>`;
+  const evals = [], best = [];
+  const eng = getEngine();
+  for (let i = 0; i < fens.length; i++) {
+    const a = await eng.analyse(fens[i], 10);
+    evals.push(i % 2 === 0 ? a.cp : -a.cp);
+    let san = null;
+    try { if (a.best && a.best !== "(none)") san = new Chess(fens[i]).move({ from: a.best.slice(0, 2), to: a.best.slice(2, 4), promotion: a.best[4] || "q" }).san; } catch { /* */ }
+    best.push(san);
+    const n = view.querySelector("#an-n");
+    if (!n) return null;   // the user left this screen
+    n.textContent = i + 1;
+  }
+  const add = { evals, best: best.slice(0, r.moves.length), depth: 10 };
+  saved[r.id] = add;
+  const ids = Object.keys(saved);
+  if (ids.length > 30) delete saved[ids[0]];
+  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* */ }
+  return { ...r, ...add };
 }
 
 // A practice game in a secondary opening: the "plan" is its start line.

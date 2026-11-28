@@ -2,6 +2,7 @@ import { Chessground } from "./vendor/chessground.min.js";
 import { renderGames, renderReview } from "./games.js";
 import { renderTrain } from "./train.js";
 import { renderExplore } from "./explore.js";
+import { renderPlay, handleOAuthReturn } from "./play.js";
 import { clearNode } from "./note.js";
 import { loadBook, forkList, fixList, decisions, decide, explored } from "./book.js";
 
@@ -265,6 +266,7 @@ function route() {
   else if (cur.dataset.tab === "train") renderTrain(view, ctx());
   else if (cur.dataset.tab === "explore") renderExplore(view, ctx(), arg ? arg.split("-").filter(Boolean) : []);
   else if (cur.dataset.tab === "games") renderGames(view, ctx());
+  else if (cur.dataset.tab === "play") renderPlay(view, ctx());
   else if (cur.dataset.tab === "decide") loadBook().then(renderDecide);
   else renderReport();
   window.scrollTo(0, 0);
@@ -279,6 +281,7 @@ async function boot() {
   }
   document.getElementById("who").textContent = DATA.user;
   for (const [k, v] of Object.entries(DATA.plan || {})) if (!(k in choices)) choices[k] = v;
+  await handleOAuthReturn();
   addEventListener("hashchange", route);
   route();
   if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});

@@ -227,3 +227,18 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .notebar .btn{flex:0 0 auto;min-height:38px;background:#f1ebe3;color:#1f1a15}
 .note-toast{max-width:calc(100vw - 32px);text-align:center}
 [hidden]{display:none!important}
+
+/* play on Lichess */
+.play-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin:12px 0}
+.play-grid .pcard{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.seg.tc{flex-wrap:wrap}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%}
+.row input,.row select{font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);flex:1;min-width:0}
+.row select{flex:0 0 auto}
+.linkish{background:none;border:0;padding:0;color:var(--soft);text-decoration:underline;cursor:pointer;font:inherit}
+.clock{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;margin:6px 0;border-radius:8px;background:var(--panel);font-variant-numeric:tabular-nums}
+.clock b{font:800 22px "Inter Tight",Inter,sans-serif}
+.clock.run{background:var(--ink);color:var(--bg)}
+.clock.low.run{background:#b3261e;color:#fff}
+.clock .nm{font-size:14px}
+@media(max-width:420px){.tabs a span{font-size:11px}.tabs{gap:2px;padding-left:4px;padding-right:4px}}
