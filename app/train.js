@@ -248,7 +248,7 @@ export async function renderTrain(view, ctx) {
       S.exp = await verifiedExpected(S.sans, S.color, ctx.plan); sync();
       setStatus(`<span class="small">Your move.</span>`);
     } else if (b.id === "finish" || b.id === "rv-now") review();
-    else if (b.id === "to-explore") location.hash = "#x-" + S.g.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion || "")).join("-");
+    else if (b.id === "to-explore") location.hash = "#x-" + [...S.g.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion || "")), S.color[0]].join("-");
     else if (b.id === "copy-log" || b.id === "copy-notes") {
       const txt = b.id === "copy-log" ? logText() : notesText() || "(no notes yet)";
       navigator.clipboard.writeText(txt).then(() => setStatus(`<p>${b.id === "copy-log" ? "Log" : "Notes"} copied. Paste it to Claude.</p>`), () => setStatus(`<p>The browser blocked copying.</p>`));

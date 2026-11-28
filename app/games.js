@@ -285,7 +285,7 @@ export async function renderReviewData(view, ctx, r, opts = {}) {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.ply) show(+b.dataset.ply);
-    else if (b.id === "rv-explore") location.hash = "x" + uci.slice(0, cur).map((u) => "-" + u).join("");
+    else if (b.id === "rv-explore") location.hash = "x" + uci.slice(0, cur).map((u) => "-" + u).join("") + "-" + me[0];
     else if (b.dataset.go) show({ first: 0, prev: cur - 1, next: cur + 1, last: r.moves.length }[b.dataset.go]);
   });
   ctx.onKey((e) => { if (e.key === "ArrowLeft") show(cur - 1); if (e.key === "ArrowRight") show(cur + 1); });

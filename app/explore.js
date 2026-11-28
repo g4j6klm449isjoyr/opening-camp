@@ -5,7 +5,7 @@ import { Chess } from "./vendor/chess.js";
 import { getEngine } from "./engine.js";
 import { loadBook, benchmark, movesAt, levelChoices, expected, key, secondaryData } from "./book.js";
 import { OPENINGS } from "./secondary.js";
-import { moveLabel } from "./plan.js";
+import { moveLabel, checkPlan, SYSTEMS, slotFor } from "./plan.js";
 import { verifiedExpected } from "./verify.js";
 import { log } from "./log.js";
 import { setNode } from "./note.js";
@@ -32,9 +32,31 @@ export async function renderExplore(view, ctx, ucisIn = []) {
   const LV = levelChoices(rating, bench);
   if (!LV.some((l) => l.id === p.level)) p.level = "bench";
   const S = { line: [], cur: 0, alts: {}, token: 0, planToken: 0 };
+  // a trailing "w"/"b" in the link fixes your colour (links from your games and Practice)
+  const fixed = ucisIn.find((u) => u === "w" || u === "b");
+  ucisIn = ucisIn.filter((u) => u.length >= 4);
+  if (fixed) p.you = fixed === "w" ? "white" : "black";
+  S.manual = !!fixed;
   // replay the incoming path
   { const g = new Chess(); for (const u of ucisIn) { try { const m = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); S.line.push({ san: m.san, uci: u }); } catch { break; } } S.cur = S.line.length; }
-  if (ucisIn.length && !prefs().you) p.you = "white";
+
+  // Which side are you? Score both colours against your gameplan; the side whose moves follow
+  // its sequence is you. Ties go to whoever's first move is the start of your system.
+  function inferColour() {
+    const sans = S.line.map((m) => m.san);
+    if (!sans.length) return p.you;
+    const score = (color) => {
+      try {
+        const cp = checkPlan(sans, color, ctx.plan);
+        return cp.steps.filter((s) => s.kind === "plan" || s.kind === "order").length - cp.steps.filter((s) => s.kind === "off").length;
+      } catch { return -99; }
+    };
+    const w = score("white"), b = score("black");
+    if (w !== b) return w > b ? "white" : "black";
+    const firstOk = (color) => { const s = SYSTEMS[ctx.plan[slotFor(color, sans)]]; return !!s && s.first.includes(sans[color === "white" ? 0 : 1]?.replace(/[+#]/g, "")); };
+    if (firstOk("white") !== firstOk("black")) return firstOk("white") ? "white" : "black";
+    return p.you;
+  }
 
   view.innerHTML = `<div class="wrap">
     <section class="tr-head">
@@ -47,6 +69,7 @@ export async function renderExplore(view, ctx, ucisIn = []) {
             <optgroup label="Secondary openings: Black">${OPENINGS.filter((o) => o.color === "black").map((o) => `<option value="${o.id}" ${p.sec === o.id ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</optgroup>
           </select></label>
         <div class="seg" role="group" aria-label="You are">${["white", "black"].map((c) => `<button class="btn ${p.you === c ? "" : "ghost"}" data-you="${c}">I'm ${c === "white" ? "White" : "Black"}</button>`).join("")}</div>
+        <span class="small" id="you-auto"></span>
         <label class="chk"><input type="checkbox" id="ex-engine" ${p.engine ? "checked" : ""}> Engine lines</label>
         <button class="btn ghost" id="ex-reset">Start position</button>
       </div>
@@ -90,6 +113,13 @@ export async function renderExplore(view, ctx, ucisIn = []) {
   }
 
   function draw() {
+    if (!S.manual && !p.sec) {
+      const was = p.you;
+      p.you = inferColour();
+      if (p.you !== was) { bar.orient(p.you); view.querySelectorAll("[data-you]").forEach((x) => x.classList.toggle("ghost", x.dataset.you !== p.you)); }
+    }
+    const autoEl = view.querySelector("#you-auto");
+    if (autoEl) autoEl.textContent = S.manual || p.sec ? "" : "picked automatically from your moves";
     const c = g(), turn = c.turn() === "w" ? "white" : "black";
     const dests = new Map();
     for (const m of c.moves({ verbose: true })) dests.set(m.from, [...(dests.get(m.from) || []), m.to]);
@@ -98,7 +128,7 @@ export async function renderExplore(view, ctx, ucisIn = []) {
     const shapes = [];
     cg.set({ fen: c.fen(), turnColor: turn, orientation: p.you, lastMove: last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined, check: c.inCheck(),
       movable: { color: turn, dests }, drawable: { autoShapes: shapes } });
-    try { history.replaceState(null, "", "#" + pathHash(ucis())); } catch { /* */ }
+    try { history.replaceState(null, "", "#" + pathHash(ucis()) + (S.manual ? "-" + p.you[0] : "")); } catch { /* */ }
     setNode({ view: "explore", color: p.you, sans: S.line.slice(0, S.cur).map((m) => m.san), fen: c.fen() });
 
     // move list
@@ -252,8 +282,8 @@ export async function renderExplore(view, ctx, ucisIn = []) {
   view.querySelector(".tr-head").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.you) { p.you = b.dataset.you; savePrefs(p); view.querySelectorAll("[data-you]").forEach((x) => x.classList.toggle("ghost", x !== b)); draw(); }
-    if (b.id === "ex-reset") { S.line = []; S.cur = 0; draw(); }
+    if (b.dataset.you) { p.you = b.dataset.you; S.manual = true; savePrefs(p); view.querySelectorAll("[data-you]").forEach((x) => x.classList.toggle("ghost", x !== b)); draw(); }
+    if (b.id === "ex-reset") { S.line = []; S.cur = 0; S.manual = false; draw(); }
   });
   nodeEl.addEventListener("change", (e) => { if (e.target.id === "ex-level") { p.level = e.target.value === "bench" ? "bench" : +e.target.value; savePrefs(p); draw(); } });
   view.querySelector("#ex-open").addEventListener("change", (e) => {
