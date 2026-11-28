@@ -9,7 +9,13 @@ export const SYSTEMS = {
   london: { name: "London System", color: "w", first: ["d4"],
     targets: [T("p", "d4", "d4"), T("b", ["f4", "g3", "h2"], "Bf4"), T("p", "e3", "e3"), T("n", ["f3", "e5"], "Nf3"),
       T("p", "c3", "c3"), T("n", "d2", "Nbd2"), T("b", "d3", "Bd3"), T("k", "g1", "O-O")],
-    order: [["Bf4", "e3"]], extras: ["h3", "Bg3", "Bh2", "Ne5", "a4", "Qe2", "Qb3", "Qc2", "Rfe1", "Re1"] },
+    order: [["Bf4", "e3"]], extras: ["h3", "Bg3", "Bh2", "Ne5", "a4", "Qe2", "Qb3", "Qc2", "Rfe1", "Re1"],
+    // Standing rule: when ...Bd6 offers to trade off the London bishop, keep it with Bg3
+    // (meet ...Bxg3 with hxg3, which opens the h-file for the rook).
+    rules: [(g) => {
+      const b = g.get("f4"), o = g.get("d6");
+      return b?.type === "b" && b.color === "w" && o?.type === "b" && o.color === "b" && !g.get("e5") ? "Bg3" : null;
+    }] },
   qg: { name: "Queen's Gambit", color: "w", first: ["d4"],
     targets: [T("p", "d4", "d4"), T("p", "c4", "c4"), T("n", "c3", "Nc3"), T("b", ["g5", "h4", "f4"], "Bg5"),
       T("p", "e3", "e3"), T("n", "f3", "Nf3"), T("r", "c1", "Rc1"), T("b", ["d3", "e2"], "Bd3"), T("k", "g1", "O-O")],
@@ -150,6 +156,11 @@ export function nextPlanMove(moves, color, plan) {
   if (last?.captured) {
     const re = legal.filter((m) => m.to === last.to).sort((a, b) => "pnbrqk".indexOf(a.piece) - "pnbrqk".indexOf(b.piece))[0];
     if (re) return re.san;
+  }
+  // the system's standing rules (e.g. London: answer ...Bd6 with Bg3)
+  for (const rule of base.rules || []) {
+    const m = legal.find((x) => x.san === rule(g));
+    if (m && safeMove(g.fen(), m)) return m.san;
   }
   // pieces already standing on a finished setup square stay put
   const parked = new Set(targets.filter((t) => t.p !== "p" && reached.has(t.label)).flatMap((t) => t.sq));

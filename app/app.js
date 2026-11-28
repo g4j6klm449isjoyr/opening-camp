@@ -2,6 +2,7 @@ import { Chessground } from "./vendor/chessground.min.js";
 import { renderGames, renderReview } from "./games.js";
 import { renderTrain } from "./train.js";
 import { renderExplore } from "./explore.js";
+import { clearNode } from "./note.js";
 import { loadBook, forkList, fixList, decisions, decide, explored } from "./book.js";
 
 const view = document.getElementById("view");
@@ -254,6 +255,7 @@ function route() {
   const h = location.hash.replace("#", "") || "report";
   const [tab, arg] = h.startsWith("x") && (h === "x" || h.startsWith("x-")) ? ["explore", h.slice(2)] : h.split("/");
   keyHandler = null;
+  clearNode(tab === "game" ? "review" : tab === "x" || tab.startsWith("x-") ? "explore" : tab);
   leaveHandler?.(); leaveHandler = null;
   const t = tab === "game" ? "games" : tab;
   document.querySelectorAll(".tabs a").forEach((a) => a.toggleAttribute("aria-current", false));

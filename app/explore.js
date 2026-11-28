@@ -7,6 +7,7 @@ import { loadBook, benchmark, movesAt, levelChoices, expected, key } from "./boo
 import { moveLabel } from "./plan.js";
 import { verifiedExpected } from "./verify.js";
 import { log } from "./log.js";
+import { setNode } from "./note.js";
 import { addEvalBar } from "./evalbar.js";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -84,11 +85,12 @@ export async function renderExplore(view, ctx, ucisIn = []) {
     const dests = new Map();
     for (const m of c.moves({ verbose: true })) dests.set(m.from, [...(dests.get(m.from) || []), m.to]);
     const last = S.line[S.cur - 1];
-    const exp = null;
+    S.planShapes = []; S.engShapes = [];
     const shapes = [];
     cg.set({ fen: c.fen(), turnColor: turn, orientation: p.you, lastMove: last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined, check: c.inCheck(),
       movable: { color: turn, dests }, drawable: { autoShapes: shapes } });
     try { history.replaceState(null, "", "#" + pathHash(ucis())); } catch { /* */ }
+    setNode({ view: "explore", color: p.you, sans: S.line.slice(0, S.cur).map((m) => m.san), fen: c.fen() });
 
     // move list
     view.querySelector("#ex-moves").innerHTML = S.line.map((m, i) => `<button data-ply="${i + 1}" class="mv-b" ${i + 1 === S.cur ? "aria-current" : ""}>${i % 2 === 0 ? `<i>${i / 2 + 1}.</i>` : ""}${esc(m.san)}</button>`).join("") || `<span class="small">Make a move, or pick one from the lists.</span>`;
@@ -119,23 +121,36 @@ export async function renderExplore(view, ctx, ucisIn = []) {
     if (!el || t !== S.planToken || !exp) return;
     const label = { plan: "Your sequence says", fix: "Gameplan (Stockfish-corrected)", decided: "You chose", fork: "Decision point: equal options", engine: "Gameplan here: Stockfish's move" }[exp.kind];
     el.innerHTML = `<h3>${label}</h3><div class="mlist">${exp.moves.map((s) => `<button class="mchip" data-san="${esc(s)}">${esc(s)}</button>`).join("")}</div>${exp.note ? `<p class="small">${esc(exp.note)}</p>` : ""}`;
-    const shapes = [];
-    exp.moves.forEach((san) => { try { const m = new Chess(c.fen()).move(san); shapes.push({ orig: m.from, dest: m.to, brush: "blue" }); } catch { /* */ } });
-    cg.set({ drawable: { autoShapes: shapes } });
+    S.planShapes = [];
+    exp.moves.forEach((san) => { try { const m = new Chess(c.fen()).move(san); S.planShapes.push({ orig: m.from, dest: m.to, brush: "blue", modifiers: { lineWidth: 6 } }); } catch { /* */ } });
+    setShapes();
   }
+  // engine arrows (green, thicker = better) under the gameplan arrows (thin blue)
+  function setShapes() { cg.set({ drawable: { autoShapes: [...(S.engShapes || []), ...(S.planShapes || [])] } }); }
 
   async function runEngine(c) {
     if (c.isGameOver()) { engEl.innerHTML = `<span class="small">Game over.</span>`; return; }
     const t = ++S.token;
     bar.orient(p.you); bar.set(null);
     engEl.innerHTML = p.engine ? `<span class="small">Stockfish thinking…</span>` : `<span class="small">Engine lines off (the bar stays on).</span>`;
-    const ls = await getEngine().lines(c.fen(), 14, p.engine ? 3 : 1);
-    if (t !== S.token) return;
-    const sign = c.turn() === "w" ? 1 : -1;
-    bar.set(ls[0].mate != null ? null : sign * ls[0].cp, ls[0].mate != null ? sign * ls[0].mate : null);
-    if (!p.engine) return;
+    const show = (ls, final) => {
+      if (t !== S.token || !ls?.length) return;
+      const sign = c.turn() === "w" ? 1 : -1;
+      bar.set(ls[0].mate != null ? null : sign * ls[0].cp, ls[0].mate != null ? sign * ls[0].mate : null);
+      if (!p.engine) return;
+      // arrow width by how much worse than the best line (in centipawns)
+      S.engShapes = ls.map((l, i) => ({ orig: l.pv[0].slice(0, 2), dest: l.pv[0].slice(2, 4), brush: i === 0 ? "green" : "paleGreen",
+        modifiers: { lineWidth: Math.max(3, Math.round([16, 11, 8][i] - Math.min(ls[0].cp - l.cp, 150) / 25)) } }));
+      setShapes();
+      renderLines(ls, sign, final);
+    };
+    const ls = await getEngine().linesLatest("explore", c.fen(), 16, p.engine ? 3 : 1, (x) => show(x, false));
+    show(ls, true);
+  }
+  function renderLines(ls, sign, final) {
+    const c = g();
     const fmt = (l) => (l.mate != null ? `#${sign * l.mate}` : `${(sign * l.cp / 100 >= 0 ? "+" : "")}${(sign * l.cp / 100).toFixed(2)}`);
-    engEl.innerHTML = `<span class="small">Stockfish, depth 14 · + is good for White</span>` + ls.map((l) => {
+    engEl.innerHTML = `<span class="small">Stockfish, depth ${ls[0].depth || ""}${final ? "" : "…"} · + is good for White · thicker arrow = better</span>` + ls.map((l) => {
       const cc = new Chess(c.fen());
       const pv = [];
       for (const u of l.pv.slice(0, 8)) { try { pv.push(cc.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san); } catch { break; } }

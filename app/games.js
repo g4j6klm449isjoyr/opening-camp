@@ -4,6 +4,7 @@ import { Chess } from "./vendor/chess.js";
 import { checkPlan, moveLabel } from "./plan.js";
 import { loadBook, gameplanSteps } from "./book.js";
 import { addEvalBar } from "./evalbar.js";
+import { setNode } from "./note.js";
 
 const USER = "hawkmelee";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -203,6 +204,7 @@ export async function renderReviewData(view, ctx, r, opts = {}) {
       shapes.push({ orig: bestUci[cur].slice(0, 2), dest: bestUci[cur].slice(2), brush: "green" });
     }
     if (r.evals) { const e = r.evals[cur]; Math.abs(e) >= 1000 ? bar.set(null, e > 0 ? 1 : -1) : bar.set(e); }
+    setNode({ view: "review", game: r.id, color: r.userColor, sans: r.moves.slice(0, cur), fen: fens[cur] });
     cg.set({ fen: fens[cur].split(" ")[0], lastMove: cur ? [uci[cur - 1].slice(0, 2), uci[cur - 1].slice(2)] : undefined, drawable: { autoShapes: shapes } });
     view.querySelectorAll("#moves button").forEach((b) => b.toggleAttribute("aria-current", +b.dataset.ply === cur));
     const step = p.steps.find((s) => s.ply === cur - 1);

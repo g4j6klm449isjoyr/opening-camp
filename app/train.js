@@ -7,6 +7,7 @@ import { loadBook, benchmark, replies, pickReply, expected, decide, decisions, e
 import { moveLabel } from "./plan.js";
 import { verifiedExpected } from "./verify.js";
 import { log, logText } from "./log.js";
+import { setNode, notesText } from "./note.js";
 import { addEvalBar } from "./evalbar.js";
 import { renderReviewData } from "./games.js";
 
@@ -38,7 +39,7 @@ export async function renderTrain(view, ctx) {
     </section>
     <section class="rv tr">
       <div class="rv-board"><div class="board" id="tr-board"></div>
-        <div class="nav"><button class="btn ghost" id="takeback">Take back</button><button class="btn ghost" id="finish">End &amp; review</button><button class="btn ghost" id="to-explore">Explore here</button><button class="btn ghost" id="copy-log">Copy log</button></div>
+        <div class="nav"><button class="btn ghost" id="takeback">Take back</button><button class="btn ghost" id="finish">End &amp; review</button><button class="btn ghost" id="to-explore">Explore here</button><button class="btn ghost" id="copy-log">Copy log</button><button class="btn ghost" id="copy-notes">Copy notes</button></div>
       </div>
       <div class="rv-side">
         <div class="pcard" id="status"></div>
@@ -63,6 +64,7 @@ export async function renderTrain(view, ctx) {
       const e = S.exp;
       e?.moves.forEach((san) => { try { const m = new Chess(S.g.fen()).move(san); shapes.push({ orig: m.from, dest: m.to, brush: "blue" }); } catch { /* */ } });
     }
+    setNode({ view: "practice", game: S.id, color: S.color, sans: S.g.history(), fen: S.g.fen() });
     S.cg.set({ fen: S.g.fen(), turnColor: S.g.turn() === "w" ? "white" : "black", lastMove: last ? [last.from, last.to] : undefined,
       check: S.g.inCheck(), movable: { color: S.over ? undefined : S.color, dests: dests() }, drawable: { autoShapes: shapes } });
   }
@@ -212,6 +214,11 @@ export async function renderTrain(view, ctx) {
       S.exp = await verifiedExpected(S.sans, S.color, ctx.plan); sync();
       setStatus(`<span class="small">Your move.</span>`);
     } else if (b.id === "finish" || b.id === "rv-now") review();
+    else if (b.id === "to-explore") location.hash = "#x-" + S.g.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion || "")).join("-");
+    else if (b.id === "copy-log" || b.id === "copy-notes") {
+      const txt = b.id === "copy-log" ? logText() : notesText() || "(no notes yet)";
+      navigator.clipboard.writeText(txt).then(() => setStatus(`<p>${b.id === "copy-log" ? "Log" : "Notes"} copied. Paste it to Claude.</p>`), () => setStatus(`<p>The browser blocked copying.</p>`));
+    }
     else if (b.dataset.choose) { decide(b.dataset.key, b.dataset.choose); setStatus(`<p>Chosen: <b>${esc(b.dataset.choose)}</b>. From now on the other move counts as off gameplan.</p>`); sync(); }
   });
   view.querySelector("#opt-common").addEventListener("change", (e) => { p.common = e.target.checked; savePrefs(p); });

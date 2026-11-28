@@ -28,18 +28,35 @@ export class Engine {
     });
   }
 
-  // Top lines: [{cp (side to move POV), pv: [uci...]}], best first.
-  lines(fen, depth = 14, multipv = 3) {
-    return this.run(() => {
-      const found = {};
-      return this.cmd(["setoption name UCI_LimitStrength value false", `setoption name MultiPV value ${multipv}`, `position fen ${fen}`, `go depth ${depth}`], (line) => {
-        if (line.startsWith("info") && line.includes(" pv ")) {
-          const k = +(line.match(/multipv (\d+)/)?.[1] || 1);
-          const s = line.match(/score (cp|mate) (-?\d+)/);
-          if (s) found[k] = { cp: s[1] === "cp" ? +s[2] : +s[2] > 0 ? 1000 : -1000, mate: s[1] === "mate" ? +s[2] : null, pv: line.split(" pv ")[1].trim().split(" ") };
-        }
-        if (line.startsWith("bestmove")) return Object.keys(found).sort((a, b) => a - b).map((k) => found[k]);
-      });
+  // Top lines: [{cp (side to move POV), mate, depth, pv: [uci...]}], best first.
+  lines(fen, depth = 14, multipv = 3) { return this.run(() => this.rawLines(fen, depth, multipv)); }
+
+  // Like lines(), but only the newest request per tag counts: a newer one stops the running
+  // search and skips queued stale ones (resolving null). onUpdate gets each finished depth.
+  linesLatest(tag, fen, depth = 14, multipv = 3, onUpdate = null) {
+    this.gens ||= {};
+    const gen = (this.gens[tag] = (this.gens[tag] || 0) + 1);
+    if (this.busy === tag) this.w.postMessage("stop");
+    return this.run(async () => {
+      if (gen !== this.gens[tag]) return null;
+      this.busy = tag;
+      try { return await this.rawLines(fen, depth, multipv, (ls) => gen === this.gens[tag] && onUpdate?.(ls)); }
+      finally { this.busy = null; }
+    });
+  }
+
+  rawLines(fen, depth, multipv, onUpdate = null) {
+    const found = {};
+    const sorted = () => Object.keys(found).sort((a, b) => a - b).map((k) => found[k]);
+    return this.cmd(["setoption name UCI_LimitStrength value false", `setoption name MultiPV value ${multipv}`, `position fen ${fen}`, `go depth ${depth}`], (line) => {
+      if (line.startsWith("info") && line.includes(" pv ")) {
+        const k = +(line.match(/multipv (\d+)/)?.[1] || 1);
+        const s = line.match(/score (cp|mate) (-?\d+)/);
+        if (s) found[k] = { cp: s[1] === "cp" ? +s[2] : +s[2] > 0 ? 1000 : -1000, mate: s[1] === "mate" ? +s[2] : null,
+          depth: +(line.match(/ depth (\d+)/)?.[1] || 0), pv: line.split(" pv ")[1].trim().split(" ") };
+        if (onUpdate && k === multipv && found[k].depth >= 6) onUpdate(sorted());
+      }
+      if (line.startsWith("bestmove")) return sorted();
     });
   }
 
