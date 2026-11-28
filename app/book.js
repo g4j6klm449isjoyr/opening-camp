@@ -1,7 +1,7 @@
 // Opening book (real Lichess replies at your benchmark), decision points and the gameplan
 // expectation for any position.
 import { Chess } from "./vendor/chess.js";
-import { nextPlanMove } from "./plan.js";
+import { nextPlanMove, SYSTEMS, slotFor } from "./plan.js";
 
 export const key = (fen) => fen.split(" ").slice(0, 4).join(" ");
 const DEC = "oc.decisions.v1", EXP = "oc.explored.v1", RATING = "oc.rating.v1";
@@ -103,22 +103,64 @@ export function noteExplored(k, san) { const e = explored(); (e[k] ||= {})[san] 
 
 // What the gameplan wants in this position: {moves:[san], kind:'plan'|'fix'|'fork'|'decided', node}
 // moves = all acceptable moves; null when the plan has nothing to say (setup finished, off-book).
+// A decision point is raised only where you will really meet it (reached in 2%+ of your games)
+// and only between moves of your own system: other openings or move orders that leave the
+// system are not "equal options" for a fixed sequence.
+export const DECISION_REACH = 0.02;
+function systemAlts(fork, fen, systems, first) {
+  return fork.filter((san) => {
+    let m;
+    try { m = new Chess(fen).move(san); } catch { return false; }
+    const clean = san.replace(/[+#]/g, "");
+    return systems.some((S) => (first ? S.first.includes(clean)
+      : [...S.targets, ...(S.branches || []).flatMap((b) => b.targets)].some((t) => t.p === m.piece && t.sq.includes(m.to)) || (S.extras || []).includes(clean) || !!m.captured));
+  });
+}
+const mySystems = (color, plan) => (color === "white" ? [plan.white] : [plan.vs_e4, plan.vs_d4, plan.vs_other]).map((s) => SYSTEMS[s]).filter(Boolean);
+
 export function expected(sans, color, plan) {
   const g = new Chess();
   sans.forEach((s) => g.move(s));
-  const k = key(g.fen());
+  const fen = g.fen(), k = key(fen);
   const node = BOOK?.us[k];
-  if (node?.fix) return { moves: [node.fix], kind: "fix", node, key: k };
-  if (node?.fork) {
-    const d = decisions()[k];
-    return d ? { moves: [d], kind: "decided", node, key: k } : { moves: node.fork, kind: "fork", node, key: k };
-  }
   const p = nextPlanMove(sans, color, plan);
+  // book notes were made against the sequence at build time; use them only if it still agrees
+  const fresh = node && (!node.plan || node.plan === p);
+  if (fresh && node.fix) return { moves: [node.fix], kind: "fix", node, key: k };
+  if (fresh && node.fork && p) {
+    const first = sans.length < 2;
+    const alts = systemAlts(node.fork, fen, [SYSTEMS[plan[slotFor(color, sans)]]], first);
+    const d = decisions()[k];
+    if (d && alts.includes(d)) return { moves: [d], kind: "decided", node, key: k };
+    if (alts.length > 1 && alts.includes(p)) {
+      const ordered = [p, ...alts.filter((x) => x !== p)];
+      if ((node.reach ?? 1) >= DECISION_REACH) return { moves: ordered, kind: "fork", node, key: k };
+      return { moves: ordered, kind: "plan", node, key: k };   // rare position: equal options all accepted, no prompt
+    }
+  }
   return p ? { moves: [p], kind: "plan", node, key: k } : null;
 }
 
-export const forkList = () => Object.entries(BOOK?.us || {}).filter(([, n]) => n.fork).map(([k, n]) => ({ key: k, ...n }));
-export const fixList = () => Object.entries(BOOK?.us || {}).filter(([, n]) => n.fix).map(([k, n]) => ({ key: k, ...n }));
+// Decision points worth deciding, most-met first (see DECISION_REACH).
+export function forkList(plan) {
+  return Object.entries(BOOK?.us || {})
+    .filter(([, n]) => n.fork && (n.reach ?? 1) >= DECISION_REACH)
+    .map(([k, n]) => {
+      const color = k.split(" ")[1] === "w" ? "white" : "black";
+      const fen = k + " 0 1";
+      const g = new Chess(fen), at = (sq) => g.get(sq);
+      const first = color === "white" ? k.startsWith("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR") : k.startsWith("rnbqkbnr/pppppppp/");
+      // which of your Black systems this is (by White's centre pawns)
+      const slot = color === "white" ? "white" : at("e4")?.type === "p" && at("e4").color === "w" && at("d2") ? "vs_e4"
+        : at("d4")?.type === "p" && at("d4").color === "w" ? "vs_d4" : "vs_other";
+      const fork = plan ? systemAlts(n.fork, fen, [SYSTEMS[plan[slot]]].filter(Boolean), first) : n.fork;
+      return { key: k, ...n, fork };
+    })
+    .filter((f) => f.fork.length > 1)
+    .sort((a, b) => (b.reach ?? 0) - (a.reach ?? 0));
+}
+export const fixList = () => Object.entries(BOOK?.us || {}).filter(([, n]) => n.fix && (n.reach ?? 1) >= 0.005)
+  .map(([k, n]) => ({ key: k, ...n })).sort((a, b) => (b.reach ?? 0) - (a.reach ?? 0));
 
 // Move-by-move verdicts against the gameplan (sequence + Stockfish fixes + your decisions).
 // Returns {steps:[{ply, san, kind, note}], firstOff}

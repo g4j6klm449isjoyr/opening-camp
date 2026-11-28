@@ -207,21 +207,21 @@ function renderDecide() {
 }
 
 function decisionSection() {
-  const forks = forkList(), fixes = fixList();
+  const forks = forkList(choices), fixes = fixList();
   if (!forks.length && !fixes.length) return "";
   const dec = decisions(), ex = explored();
   const orient = (k) => (k.split(" ")[1] === "w" ? "white" : "black");
   const fk = forks.map((f) => {
     const chosen = dec[f.key];
     return `<article class="err"><div class="board" data-fen="${esc(f.key)} 0 1" data-orient="${orient(f.key)}"></div>
-      <div class="info"><b>${chosen ? `Chosen: ${esc(chosen)}` : "Undecided"}</b>
+      <div class="info"><b>${chosen ? `Chosen: ${esc(chosen)}` : "Undecided"}</b> <span class="small">· in ${Math.max(1, Math.round(100 * (f.reach ?? 0)))}% of your games</span>
       ${f.fork.map((m) => `<div class="dec-row"><span>${esc(m)} <span class="small">tried ${(ex[f.key] || {})[m] || 0}× · ${(f.forkCp?.[m] / 100 >= 0 ? "+" : "") + (f.forkCp?.[m] / 100).toFixed(2)}</span></span>
         <button class="btn ${chosen === m ? "" : "ghost"}" data-fork="${esc(f.key)}" data-san="${esc(m)}">${chosen === m ? "Chosen" : "Choose"}</button></div>`).join("")}
       ${chosen ? `<button class="btn ghost" data-fork="${esc(f.key)}" data-san="">Undo choice</button>` : ""}</div></article>`;
   }).join("");
   const fx = fixes.map((f) => `<li>Sequence says ${esc(f.plan)}, Stockfish says <b>${esc(f.fix)}</b> (${((f.bestCp - f.cp) / 100).toFixed(1)} pawns better).</li>`).join("");
   return `<section><h2>Decision points</h2>
-    <p class="lede">Positions in your lines where Stockfish rates two or three moves as equally good. Play each a few times in Practice, then choose one. After that, the other counts as off gameplan.</p>
+    <p class="lede">The positions you meet most often (2%+ of your games) where Stockfish rates two or three moves of your system as equally good. Play each a few times in Practice, then choose one. After that, the other counts as off gameplan.</p>
     <div class="errors">${fk}</div>
     ${fixes.length ? `<h3 style="margin-top:20px">Sequence corrections</h3><p class="small">Places where the plain move order would be a real mistake, so the gameplan follows Stockfish instead.</p><ul>${fx}</ul>` : ""}</section>`;
 }

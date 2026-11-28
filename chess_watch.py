@@ -166,6 +166,7 @@ def refresh_book():
     changed = book.exists() and book.stat().st_mtime != before
     if changed:
         log("opening book rebuilt: " + r.stdout.strip().splitlines()[-1])
+        subprocess.run(["node", "book_reach.mjs"], cwd=ROOT, capture_output=True, text=True)
     return changed
 
 
