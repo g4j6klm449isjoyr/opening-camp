@@ -38,7 +38,8 @@ function build() {
   box.className = "notebar";
   box.innerHTML = `<input id="note-in" type="text" enterkeyhint="send" autocomplete="off" placeholder="Note on this position…" aria-label="Note on the current position">
     <button type="submit" class="btn">Save</button>`;
-  document.body.appendChild(box);
+  // lives in the sticky header, so it is always on screen without covering the board
+  (document.querySelector(".top") || document.body).appendChild(box);
   const input = box.querySelector("input");
   // keep board shortcuts (arrow keys etc.) from firing while typing
   input.addEventListener("keydown", (e) => e.stopPropagation());

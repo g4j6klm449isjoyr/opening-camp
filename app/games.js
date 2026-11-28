@@ -124,6 +124,18 @@ export async function renderReview(view, ctx, id) {
   renderReviewData(view, ctx, r);
 }
 
+// A practice game in a secondary opening: the "plan" is its start line.
+function secPlan(moves, op) {
+  const line = op.line.split(" ");
+  let n = 0;
+  while (n < line.length && moves[n] === line[n]) n++;
+  const mineOff = n < line.length && n < moves.length && (n % 2 === 0) === (op.color === "white");
+  const steps = line.slice(0, n).map((san, ply) => ({ ply, san, kind: "plan", note: "" }));
+  if (mineOff) steps.push({ ply: n, san: moves[n], kind: "off", note: `The ${op.name} line plays ${line[n]} here` });
+  return { steps, firstOff: null, reached: line.slice(0, n), missing: line.slice(n), complete: n === line.length, completeAt: n ? n - 1 : null,
+    system: { name: `${op.name} (secondary opening)`, targets: line.map((label) => ({ label })) } };
+}
+
 export async function renderReviewData(view, ctx, r, opts = {}) {
   await loadBook();
   if (r.status === "started" || r.status === "created") {
@@ -133,7 +145,7 @@ export async function renderReviewData(view, ctx, r, opts = {}) {
 
   const me = r.userColor, opp = me === "white" ? r.black : r.white;
   const res = resultOf(r);
-  const p = { ...checkPlan(r.moves, me, ctx.plan), ...gameplanSteps(r.moves, me, ctx.plan) };
+  const p = opts.sec ? secPlan(r.moves, opts.sec) : { ...checkPlan(r.moves, me, ctx.plan), ...gameplanSteps(r.moves, me, ctx.plan) };
   const L = losses(r);
   // A deviation Stockfish rates as its own top move (or costs < 2 points) is noted, not punished.
   p.steps.forEach((st) => { if (st.kind === "off" && (r.best?.[st.ply] === st.san || (L[st.ply] && L[st.ply].loss < 2))) { st.kind = "ok"; st.note += " — but your move was just as good by Stockfish"; } });

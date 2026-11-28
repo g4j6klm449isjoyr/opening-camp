@@ -49,8 +49,8 @@ function weights(bench) {
 }
 
 // Replies players at your benchmark choose here: [{uci, san, share}], most common first.
-export function replies(fen, bench) {
-  const node = BOOK?.opp[key(fen)];
+export function replies(fen, bench, useSec = false) {
+  const node = BOOK?.opp[key(fen)] || (useSec ? SEC?.nodes[key(fen)]?.lv : null);
   if (!node) return [];
   const w = weights(bench);
   const raw = node.map(([uci, san, counts]) => ({ uci, san, n: Object.entries(w).reduce((a, [i, wt]) => a + wt * counts[i], 0) }));
@@ -83,8 +83,8 @@ export function movesAt(fen, level, bench) {
   return raw.map((r) => ({ ...r, share: r.n / tot })).filter((r) => r.n > 0).sort((a, b) => b.n - a.n);
 }
 
-export function pickReply(fen, bench, commonOnly) {
-  let rs = replies(fen, bench);
+export function pickReply(fen, bench, commonOnly, useSec = false) {
+  let rs = replies(fen, bench, useSec);
   if (!rs.length) return null;
   if (commonOnly) {
     let cum = 0;

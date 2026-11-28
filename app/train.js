@@ -5,7 +5,9 @@ import { Chess } from "./vendor/chess.js";
 import { getEngine } from "./engine.js";
 import { loadBook, benchmark, replies, pickReply, expected, decide, decisions, explored, noteExplored, key } from "./book.js";
 import { moveLabel } from "./plan.js";
-import { verifiedExpected } from "./verify.js";
+import { verifiedExpected, verifiedSecondary } from "./verify.js";
+import { OPENINGS } from "./secondary.js";
+import { secondaryData } from "./book.js";
 import { log, logText } from "./log.js";
 import { setNode, notesText } from "./note.js";
 import { addEvalBar } from "./evalbar.js";
@@ -21,7 +23,8 @@ let engine = null;
 export async function renderTrain(view, ctx) {
   const book = await loadBook();
   const { rating, bench } = await benchmark();
-  const p = { color: "white", common: true, hints: false, ...prefs() };
+  const p = { color: "white", common: true, hints: false, op: "", traps: true, ...prefs() };
+  const opOpts = (c) => OPENINGS.filter((o) => o.color === c).map((o) => `<option value="${o.id}" ${p.op === o.id ? "selected" : ""}>${esc(o.name)}</option>`).join("");
   engine = getEngine();
 
   view.innerHTML = `<div class="wrap">
@@ -32,6 +35,12 @@ export async function renderTrain(view, ctx) {
         <div class="seg" role="group" aria-label="Your colour">
           ${["white", "black", "random"].map((c) => `<button class="btn ${p.color === c ? "" : "ghost"}" data-color="${c}">${c[0].toUpperCase() + c.slice(1)}</button>`).join("")}
         </div>
+        <label class="lvl"><span class="small">Opening</span><select id="opt-op">
+          <option value="">My repertoire</option>
+          <optgroup label="Secondary openings"><option value="any" ${p.op === "any" ? "selected" : ""}>Any secondary opening (random)</option>
+            <option value="any-white" ${p.op === "any-white" ? "selected" : ""}>Any White one</option><option value="any-black" ${p.op === "any-black" ? "selected" : ""}>Any Black one</option></optgroup>
+          <optgroup label="White">${opOpts("white")}</optgroup><optgroup label="Black">${opOpts("black")}</optgroup></select></label>
+        <label class="chk" id="traps-wrap" ${p.op ? "" : "hidden"}><input type="checkbox" id="opt-traps" ${p.traps ? "checked" : ""}> Opponent falls for traps more often</label>
         <label class="chk"><input type="checkbox" id="opt-common" ${p.common ? "checked" : ""}> Main lines only (85% of games)</label>
         <label class="chk"><input type="checkbox" id="opt-hints" ${p.hints ? "checked" : ""}> Show the next sequence move</label>
         <button class="btn" id="new-game">New game</button>
@@ -78,9 +87,16 @@ export async function renderTrain(view, ctx) {
     if (S.over) return;
     S.busy = true;
     const fen = S.g.fen();
-    const r = pickReply(fen, bench, p.common);
-    let src;
-    if (r) { S.g.move(r.san); src = `real ${bench}-level reply (${Math.round(r.share * 100)}% of games)`; }
+    let r = null, src;
+    if (S.op) {
+      const line = S.op.line.split(" "), n = S.sans.length;
+      const trap = p.traps && Math.random() < 0.6 && secondaryData().openings.find((o) => o.id === S.op.id)?.traps.find((t) => t.sans.join() === S.sans.join());
+      if (n < line.length && line.slice(0, n).join() === S.sans.join()) { S.g.move(line[n]); src = `the ${S.op.name} line`; }
+      else if (trap) { S.g.move(trap.san); src = `a trap ${Math.round(100 * trap.share)}% of players at ${bench} fall into`; }
+      else r = pickReply(fen, bench, p.common, true);
+    } else r = pickReply(fen, bench, p.common);
+    if (src) { /* played above */ }
+    else if (r) { S.g.move(r.san); src = `real ${bench}-level reply (${Math.round(r.share * 100)}% of games)`; }
     else {
       setStatus(`<span class="small">Stockfish is thinking…</span>`);
       const u = await engine.play(fen, bench);
@@ -93,7 +109,7 @@ export async function renderTrain(view, ctx) {
     const k = S.sans.length;
     const a = await engine.analyse(S.g.fen());
     S.evals[k] = a.cp; S.best[k] = a.best; showBar(k);
-    const exp = await verifiedExpected(S.sans, S.color, ctx.plan);
+    const exp = await expectNow(S.sans);
     S.exp = exp;
     S.busy = false;
     sync();
@@ -105,6 +121,8 @@ export async function renderTrain(view, ctx) {
         <div class="dec-opts">${exp.moves.map((m) => `<span>${esc(m)}: tried ${ex[m] || 0}×</span><button class="btn ghost" data-choose="${esc(m)}" data-key="${esc(exp.key)}">Choose ${esc(m)}</button>`).join("")}</div></div>`;
     } else if (exp?.kind === "fix") {
       html += `<p class="small">Here the plain sequence move is weak, so the gameplan plays <b>${esc(exp.moves[0])}</b> instead.</p>`;
+    } else if (exp?.kind === "punish") {
+      html += `<p><b>Trap!</b> ${esc(exp.note)}</p>`;
     } else if (exp?.kind === "engine" && p.hints) {
       html += `<p class="small">${esc(exp.note)}</p>`;
     }
@@ -124,7 +142,7 @@ export async function renderTrain(view, ctx) {
     if (S.busy || S.over) return;
     const before = S.sans.slice();
     const ply = before.length;
-    const exp = S.exp || await verifiedExpected(before, S.color, ctx.plan);
+    const exp = S.exp || await expectNow(before);
     let mv;
     try { mv = S.g.move({ from, to, promotion: "q" }); } catch { sync(); return; }
     S.sans.push(mv.san);
@@ -135,11 +153,12 @@ export async function renderTrain(view, ctx) {
     let planFb = null;
     if (exp) {
       if (exp.kind === "fork") noteExplored(exp.key, mv.san);
-      if (!exp.moves.includes(mv.san)) {
+      if (!exp.moves.includes(mv.san) && !exp.soft) {
         planFb = { kind: "off", title: `Off gameplan: ${moveLabel(ply, mv.san)}`,
           html: exp.kind === "decided" ? `You chose <b>${esc(exp.moves[0])}</b> here.`
             : exp.kind === "fix" ? `Gameplan: <b>${esc(exp.moves[0])}</b> (the sequence, corrected by Stockfish).`
             : exp.kind === "engine" ? `${esc(exp.note)}`
+            : exp.kind === "line" ? `The ${esc(S.op.name)} line plays <b>${esc(exp.moves[0])}</b> here.`
             : `The sequence says <b>${esc(exp.moves.join(" or "))}</b>.` };
         S.fb.push(planFb); renderFb();
       }
@@ -149,7 +168,9 @@ export async function renderTrain(view, ctx) {
     const a1 = await engine.analyse(S.g.fen());
     S.evals[ply + 1] = a1.cp; S.best[ply + 1] = a1.best; showBar(ply + 1);
     const loss = Math.max(0, wp(S.evals[ply]) - wp(-a1.cp));
-    const kind = loss >= 15 ? "blunder" : loss >= 10 ? "mistake" : loss >= 5 ? "inaccuracy" : null;
+    // a gambit's own line moves give up material on purpose: never call them mistakes
+    const onLine = exp?.kind === "line" && exp.moves.includes(mv.san);
+    const kind = onLine ? null : loss >= 15 ? "blunder" : loss >= 10 ? "mistake" : loss >= 5 ? "inaccuracy" : null;
     if (kind) {
       const b = S.best[ply];
       let bestSan = b;
@@ -157,7 +178,10 @@ export async function renderTrain(view, ctx) {
       S.fb.push({ kind, title: `${kind[0].toUpperCase() + kind.slice(1)}: ${moveLabel(ply, mv.san)}`, html: `Costs ${loss.toFixed(0)} points of winning chance. Stockfish plays <b>${esc(bestSan)}</b>.` });
       renderFb();
     } else if (!planFb && exp) {
-      S.fb.push({ kind: "good", title: `${moveLabel(ply, mv.san)} ✓`, html: exp.kind === "fork" ? "Decision-point move." : "On the sequence." });
+      S.fb.push({ kind: "good", title: `${moveLabel(ply, mv.san)} ✓`, html: exp.kind === "fork" ? "Decision-point move."
+        : onLine ? `On the ${esc(S.op.name)} line${loss >= 5 ? ` (Stockfish says it costs ${loss.toFixed(0)} points: that's the gambit)` : ""}.`
+        : exp.kind === "punish" ? (exp.moves.includes(mv.san) ? "Trap punished." : "Fine, but not the punishment.")
+        : exp.soft ? "Good move." : "On the sequence." });
       renderFb();
     }
     log("my-move", { game: S.id, ply, san: mv.san, fenBefore: fenAt(before), expected: exp && { kind: exp.kind, moves: exp.moves, overruled: exp.overruled || null },
@@ -171,10 +195,18 @@ export async function renderTrain(view, ctx) {
   // S.evals[i] is side-to-move POV at position i; the bar wants White's view
   function showBar(i) { const cp = S.evals[i]; if (cp == null) return; const white = i % 2 === 0 ? cp : -cp; Math.abs(white) >= 1000 ? S.bar.set(null, white > 0 ? 1 : -1) : S.bar.set(white); }
 
+  const expectNow = (sans) => (S.op ? verifiedSecondary(sans, S.op) : verifiedExpected(sans, S.color, ctx.plan));
+  function pickOp() {
+    if (!p.op) return null;
+    const pool = p.op === "any" ? OPENINGS : p.op === "any-white" ? OPENINGS.filter((o) => o.color === "white") : p.op === "any-black" ? OPENINGS.filter((o) => o.color === "black") : OPENINGS.filter((o) => o.id === p.op);
+    return pool[Math.floor(Math.random() * pool.length)] || null;
+  }
+
   function fenAt(sans) { const g = new Chess(); sans.forEach((s) => g.move(s)); return g.fen(); }
 
   async function newGame() {
-    S.color = p.color === "random" ? (Math.random() < 0.5 ? "white" : "black") : p.color;
+    S.op = pickOp();
+    S.color = S.op ? S.op.color : p.color === "random" ? (Math.random() < 0.5 ? "white" : "black") : p.color;
     S.id = `g${Date.now().toString(36)}`; S.exp = null;
     S.g = new Chess(); S.sans = []; S.evals = {}; S.best = {}; S.fb = []; S.over = false; S.busy = false;
     renderFb();
@@ -186,9 +218,10 @@ export async function renderTrain(view, ctx) {
       premovable: { enabled: false }, drawable: { enabled: false },
     });
     sync();
-    log("game-start", { game: S.id, color: S.color, bench, common: p.common });
-    if (S.color === "black") await opponentMove();
-    else { S.exp = await verifiedExpected([], S.color, ctx.plan); sync(); setStatus(`<span class="small">You have White. Your move.</span>`); }
+    log("game-start", { game: S.id, color: S.color, bench, common: p.common, secondary: S.op?.id || null });
+    const opTxt = S.op ? `Drilling the <b>${esc(S.op.name)}</b>: ${esc(S.op.line.split(" ").map((s, i) => (i % 2 === 0 ? `${i / 2 + 1}.${s}` : s)).join(" "))}. ` : "";
+    if (S.color === "black") { setStatus(opTxt); await opponentMove(); }
+    else { S.exp = await expectNow([]); sync(); setStatus(`<span class="small">${opTxt}You have White. Your move.</span>`); }
   }
 
   function review() {
@@ -197,7 +230,8 @@ export async function renderTrain(view, ctx) {
       opening: {}, moves: S.sans, evals: S.sans.map((_, i) => S.evals[i] ?? 0).concat([S.evals[S.sans.length] ?? 0]).map((cp, i) => (i % 2 === 0 ? cp : -cp)),
       best: S.sans.map((_, i) => { const b = S.best[i]; if (!b) return null; try { return new Chess(fenAt(S.sans.slice(0, i))).move({ from: b.slice(0, 2), to: b.slice(2, 4), promotion: b[4] || "q" }).san; } catch { return null; } }) };
     r.white.rating = r.black.rating = "";
-    renderReviewData(view, ctx, r, { back: "#train", backLabel: "Practice" });
+    if (S.op) r.opening = { name: S.op.name };
+    renderReviewData(view, ctx, r, { back: "#train", backLabel: "Practice", sec: S.op });
   }
 
   view.addEventListener("click", async (e) => {
@@ -221,6 +255,8 @@ export async function renderTrain(view, ctx) {
     }
     else if (b.dataset.choose) { decide(b.dataset.key, b.dataset.choose); setStatus(`<p>Chosen: <b>${esc(b.dataset.choose)}</b>. From now on the other move counts as off gameplan.</p>`); sync(); }
   });
+  view.querySelector("#opt-op").addEventListener("change", (e) => { p.op = e.target.value; savePrefs(p); view.querySelector("#traps-wrap").hidden = !p.op; newGame(); });
+  view.querySelector("#opt-traps").addEventListener("change", (e) => { p.traps = e.target.checked; savePrefs(p); });
   view.querySelector("#opt-common").addEventListener("change", (e) => { p.common = e.target.checked; savePrefs(p); });
   view.querySelector("#opt-hints").addEventListener("change", (e) => { p.hints = e.target.checked; savePrefs(p); sync(); });
   newGame();
