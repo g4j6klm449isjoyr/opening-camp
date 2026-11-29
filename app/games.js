@@ -5,7 +5,7 @@ import { moveLabel } from "./plan.js";
 import { loadBook } from "./book.js";
 import { addEvalBar } from "./evalbar.js";
 import { setNode } from "./note.js";
-import { USER, wp, fromLichess, resultOf, losses, planVerdict, analysedHere, analyseHere as analyseGame, loadGames } from "./stats.js";
+import { USER, wp, fromLichess, resultOf, losses, planVerdict, analysedHere, analyseHere as analyseGame, loadGames, PLAN_SINCE } from "./stats.js";
 import { signIn } from "./play.js";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -28,7 +28,7 @@ export async function renderGames(view, ctx) {
     if (g?.id && (g.status === "started" || g.status === "created" || !games.some((s) => s.id === g.id))) current = g;
   } catch { /* offline: list still works */ }
 
-  const recent = games.slice(0, 20);
+  const recent = games.filter((g) => g.createdAt >= PLAN_SINCE).slice(0, 20);   // only games since you started the app
   const onPlan = recent.filter((x) => x.onPlan).length;
 
   const card = (s) => {
@@ -56,7 +56,7 @@ export async function renderGames(view, ctx) {
       <h1>Game reviews</h1>
       <p class="lede">Play on Lichess as usual. Every game is checked against your gameplan as soon as it ends; Stockfish reviews follow from the sim PC.</p>
       ${games.length ? `<div class="figs">
-        <div><div class="fig-n">${onPlan}/${recent.length}</div><div class="fig-l">last ${recent.length} games on plan</div></div>
+        <div><div class="fig-n">${onPlan}/${recent.length}</div><div class="fig-l">${recent.length >= 20 ? "last 20 games" : "games since you started the app"} on plan</div></div>
         <div><div class="fig-n">${games.filter((g) => g.engine).length}</div><div class="fig-l">engine-reviewed</div></div></div>` : ""}
       ${live1}
       ${connectNote(live, why)}

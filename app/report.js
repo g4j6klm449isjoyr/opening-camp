@@ -58,37 +58,40 @@ function draw(view, ctx, { games, raw, live, why }, archive) {
     view.querySelector("#li-connect")?.addEventListener("click", signIn);
     return;
   }
-  const last = games.slice(0, RECENT), prev = games.slice(RECENT, 2 * RECENT);
+  // "your last N games" counts only games since you started the app (the gameplan); the
+  // comparison is the same number of games from before it
   const since = games.filter((g) => g.createdAt >= PLAN_SINCE);
+  const last = since.slice(0, RECENT), prev = games.filter((g) => g.createdAt < PLAN_SINCE).slice(0, RECENT);
+  const lastTxt = since.length > RECENT ? `your last ${RECENT} games` : `your ${last.length} game${last.length === 1 ? "" : "s"} since ${day(PLAN_SINCE)}`;
   const onPlan = (xs) => xs.filter((g) => g.onPlan).length;
   const score = (xs) => (xs.length ? (100 * xs.reduce((a, g) => a + g.points, 0)) / xs.length : null);
   const eng = last.filter((g) => g.engine);
 
   // rating in your main speed
   const speeds = {};
-  last.forEach((g) => { speeds[g.speed] = (speeds[g.speed] || 0) + 1; });
+  (last.length ? last : games.slice(0, RECENT)).forEach((g) => { speeds[g.speed] = (speeds[g.speed] || 0) + 1; });
   const speed = Object.entries(speeds).sort((a, b) => b[1] - a[1])[0][0];
   const rated = games.filter((g) => g.speed === speed && g.rated !== false && g.myRating);
   const ratingAfter = (g) => g.myRating + (g.ratingDiff || 0);
   const ratingNow = rated.length ? ratingAfter(rated[0]) : null;
-  const rated20 = rated.slice(0, RECENT);
+  const rated20 = rated.filter((g) => g.createdAt >= PLAN_SINCE).slice(0, RECENT);
   const ratingDelta = rated20.length > 1 ? ratingNow - rated20[rated20.length - 1].myRating : null;
 
   const accOf = (xs, ph) => mean(xs.map((g) => (ph == null ? g.accGame : g.accPhase[ph])));
   const prevAcc = prev.filter((g) => g.engine).length >= 5 ? accOf(prev, 0) : null;
   const tile = (n, l, extra = "") => `<div class="tile"><div class="fig-n">${n}</div><div class="fig-l">${l}</div>${extra ? `<div class="fig-d">${extra}</div>` : ""}</div>`;
-  const prevNote = prev.length >= 5 ? " vs the 20 before" : "";
+  const prevNote = prev.length >= 5 ? " vs before the app" : "";
   const tiles = [
     tile(`${onPlan(last)}/${last.length}`, "games on plan", prev.length >= 5 ? `${signed((100 * onPlan(last)) / last.length - (100 * onPlan(prev)) / prev.length, " pts")}${prevNote}` : ""),
     tile(pc(score(last)), "score", prev.length >= 5 ? `${signed(score(last) - score(prev), " pts")}${prevNote}` : ""),
-    tile(ratingNow ?? "–", `${esc(speed)} rating`, ratingDelta != null ? `${signed(ratingDelta)} over ${rated20.length} games` : ""),
+    tile(ratingNow ?? "–", `${esc(speed)} rating`, ratingDelta != null ? `${signed(ratingDelta)} since ${day(PLAN_SINCE)}` : ""),
     tile(pc(mean(eng.map((g) => g.win12))), "winning chance after move 12", `${eng.length} of ${last.length} engine-checked`),
     tile(eng.length ? mean(eng.map((g) => g.errors12)).toFixed(1) : "–", "opening mistakes per game", "moves 1–12, mistakes + blunders"),
     tile(pc(accOf(last, 0)), "opening accuracy", prevAcc != null ? `${signed(accOf(last, 0) - prevAcc, " pts")}${prevNote}` : "moves 1–12"),
   ].join("");
 
-  const missing = raw.slice(0, RECENT).filter((r) => !r.evals && r.moves?.length);
-  const analyseBox = missing.length && !window.OC_ARTIFACT ? `<div class="pending" id="an-box"><div><b>${missing.length} of your last ${last.length} games have no engine data yet</b><br>
+  const missing = raw.filter((r) => r.createdAt >= PLAN_SINCE).slice(0, RECENT).filter((r) => !r.evals && r.moves?.length);
+  const analyseBox = missing.length && !window.OC_ARTIFACT ? `<div class="pending" id="an-box"><div><b>${missing.length} of ${lastTxt} have no engine data yet</b><br>
     <span class="small" id="an-msg">The sim PC normally adds it. You can also analyse them on this device (about ${Math.max(1, Math.round(missing.length * 0.4))} min).</span></div>
     <button class="btn" id="an-go">Analyse here</button></div>` : "";
 
@@ -104,7 +107,7 @@ function draw(view, ctx, { games, raw, live, why }, archive) {
 
   // by system (last 50)
   const sys = {};
-  games.slice(0, 50).forEach((g) => { (sys[g.system] ||= []).push(g); });
+  since.slice(0, 50).forEach((g) => { (sys[g.system] ||= []).push(g); });
   const sysRows = Object.entries(sys).sort((a, b) => b[1].length - a[1].length).map(([name, xs]) => {
     const e = xs.filter((g) => g.engine);
     return `<tr><td><span class="side ${xs[0].userColor}"></span>${esc(name)}</td><td class="n">${xs.length}</td>
@@ -138,7 +141,7 @@ function draw(view, ctx, { games, raw, live, why }, archive) {
 
   view.innerHTML = `<div class="wrap">
     <section>
-      <h1>On plan in ${onPlan(last)} of your last ${last.length} games</h1>
+      <h1>${last.length ? `On plan in ${onPlan(last)} of ${lastTxt}` : `No games yet since you started the app on ${day(PLAN_SINCE)}`}</h1>
       <p class="lede">${sinceTxt} Updates after every game${live ? " straight from Lichess" : ""}.</p>
       <div class="tiles">${tiles}</div>
       ${connectNote(live, why)}${analyseBox}
@@ -153,8 +156,8 @@ function draw(view, ctx, { games, raw, live, why }, archive) {
       </div>
       <div>
         <h2>Where you leave it</h2>
-        <p class="lede">Your first off-plan move in each of the last ${last.length} games. Tap one to open the latest game where it happened.</p>
-        ${offRows.length ? hbars(offRows, Math.max(...offRows.map((r) => r.value))) : `<p class="lede"><b>Never.</b> Every one of the last ${last.length} games followed the plan.</p>`}
+        <p class="lede">Your first off-plan move in each of ${lastTxt}. Tap one to open the latest game where it happened.</p>
+        ${offRows.length ? hbars(offRows, Math.max(...offRows.map((r) => r.value))) : (last.length ? `<p class="lede"><b>Never.</b> Every one of ${lastTxt} followed the plan.</p>` : `<p class="lede">No games yet.</p>`)}
       </div>
     </section>
 
@@ -184,14 +187,14 @@ function draw(view, ctx, { games, raw, live, why }, archive) {
       <div>
         <h2>Accuracy by move</h2>
         <p class="lede">Your average accuracy on each of your first ${BY_MOVE} moves. Shows where in the opening you lose the thread.</p>
-        ${legend([], ["", `Last ${RECENT} games`], ["wood-line", `The ${RECENT} before`])}
+        ${legend([], ["", `Since the app (${eng.length} games)`], ["wood-line", `${engPrev.length} games before it`])}
         <div id="c-move"></div>
       </div>
       <div>
         <h2>Accuracy by phase</h2>
-        <p class="lede">Your last ${RECENT} games against the ${RECENT} before. Games without engine data are left out.</p>
+        <p class="lede">${lastTxt[0].toUpperCase() + lastTxt.slice(1)} against your last ${prev.length} before the app. Games without engine data are left out.</p>
         <div class="scroll"><table>
-          <thead><tr><th>Phase</th><th class="n">Last ${RECENT}</th><th class="n">Before</th><th class="n">Change</th></tr></thead>
+          <thead><tr><th>Phase</th><th class="n">Since the app</th><th class="n">Before</th><th class="n">Change</th></tr></thead>
           <tbody>${phaseRows}</tbody></table></div>
       </div>
     </section>
@@ -211,14 +214,14 @@ function draw(view, ctx, { games, raw, live, why }, archive) {
 
     <section>
       <h2>By system</h2>
-      <p class="lede">Your last ${Math.min(50, games.length)} games, grouped by the gameplan system they called for.</p>
+      <p class="lede">Your ${Math.min(50, since.length)} games since ${day(PLAN_SINCE)}, grouped by the gameplan system they called for.</p>
       <div class="scroll"><table>
         <thead><tr><th>System</th><th class="n">Games</th><th class="n">On plan</th><th class="n">Score</th><th class="n">@12</th><th class="n">Accuracy</th><th class="n hide-s">Mistakes/g</th></tr></thead>
         <tbody>${sysRows}</tbody></table></div>
     </section>
 
     <section>
-      <h2>Last ${last.length} games</h2>
+      <h2>${last.length ? lastTxt[0].toUpperCase() + lastTxt.slice(1) : "Games"}</h2>
       <div class="scroll"><table class="gtable">
         <thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th class="hide-s">System</th><th>Plan</th><th class="n">@12</th><th class="n hide-s">Mistakes</th></tr></thead>
         <tbody>${gameRows}</tbody></table></div>
@@ -280,7 +283,7 @@ function draw(view, ctx, { games, raw, live, why }, archive) {
     n: BY_MOVE, y: { min: mvLo, max: 100, ticks: [mvLo, Math.round((mvLo + 100) / 20) * 10, 100], fmt: (t) => `${t}%` }, height: 200,
     label: "Average accuracy on each of your first moves",
     layers: [{ kind: "line", values: mvPrev, cls: "wood-line" }, { kind: "dots", values: mvPrev, cls: "wood" }, { kind: "line", values: mvNow, cls: "roll" }],
-    tip: (k) => `<b>Your move ${k + 1}</b><br>Last ${RECENT}: ${pc(mvNow[k])}${mvPrev[k] != null ? ` · before: ${pc(mvPrev[k])}` : ""}`,
+    tip: (k) => `<b>Your move ${k + 1}</b><br>Since the app: ${pc(mvNow[k])}${mvPrev[k] != null ? ` · before: ${pc(mvPrev[k])}` : ""}`,
   });
   view.querySelector("#c-move")?.insertAdjacentHTML("beforeend", `<div class="ch-x"><span>move 1</span><span>move ${BY_MOVE}</span></div>`);
 
