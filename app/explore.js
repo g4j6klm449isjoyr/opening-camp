@@ -10,6 +10,7 @@ import { verifiedExpected } from "./verify.js";
 import { log } from "./log.js";
 import { setNode } from "./note.js";
 import { addEvalBar } from "./evalbar.js";
+import { returnPoint } from "./games.js";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ARTIFACT_URL = "https://claude.ai/artifact/NjidkdgqgmH5zF5hQUGXpA";
@@ -60,6 +61,7 @@ export async function renderExplore(view, ctx, ucisIn = []) {
 
   view.innerHTML = `<div class="wrap">
     <section class="tr-head">
+      ${(() => { const rp = returnPoint(); return rp?.href ? `<a class="btn ghost back-rv" href="${esc(rp.href)}">← Back to ${esc(rp.label)}</a>` : ""; })()}
       <h1>Explore</h1>
       <p class="lede">Move either side, choose the replies real players at ${bench} make, check Stockfish, and leave a question on any position for Claude.</p>
       <div class="tr-opts">

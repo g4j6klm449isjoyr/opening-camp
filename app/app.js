@@ -1,8 +1,9 @@
 import { Chessground } from "./vendor/chessground.min.js";
-import { renderGames, renderReview } from "./games.js";
+import { renderGames, renderReview, renderSavedReview, returnPoint, clearReturnPoint } from "./games.js";
 import { renderTrain } from "./train.js";
 import { renderExplore } from "./explore.js";
 import { renderPlay, handleOAuthReturn } from "./play.js";
+import { renderDashboard } from "./report.js";
 import { clearNode } from "./note.js";
 import { loadBook, forkList, fixList, decisions, decide, explored } from "./book.js";
 
@@ -52,7 +53,8 @@ function mountBoards(root) {
 }
 
 /* ------------------------------------------------------------------ report */
-function renderReport() {
+// The original archive report, now shown inside the dashboard's "Before the gameplan" section.
+function archiveReport(el) {
   const d = DATA, o = d.overall, w = d.by_color.White, b = d.by_color.Black;
   const worst = w.win12 < b.win12 ? "White" : "Black";
   const maxRate = Math.max(...d.by_move.map((m) => m.rate));
@@ -79,12 +81,12 @@ function renderReport() {
       <div class="meta"><span class="times">${e.count}×</span><span class="small">${esc(e.opening)}</span></div>
       <div class="board" data-fen="${esc(e.fen)}" data-orient="${e.color}" data-shapes='${esc(JSON.stringify(shapes))}'></div>
       <div class="info"><div>${e.move_label} you played <span class="mv bad">${esc(e.played)}</span>, engine plays <span class="mv good">${esc(e.best)}</span></div>
-      <div class="small">Costs ${(e.loss / e.count).toFixed(0)} points of winning chance on average · <a href="https://lichess.org/${esc(e.games[0])}" target="_blank" rel="noopener">example game</a></div></div>
+      <div class="small">Costs ${(e.loss / e.count).toFixed(0)} points of winning chance on average · <a href="https://lichess.org/${esc(e.games[0])}${e.color === "black" ? "/black" : ""}" target="_blank" rel="noopener">example game</a></div></div>
     </article>`;
   }).join("");
 
-  view.innerHTML = `
-  <div class="wrap">
+  el.innerHTML = `
+  <div>
     <section class="card-head">
       <div>
         <h1>Your openings grade ${o.grade}. ${worst} is where you bleed.</h1>
@@ -129,7 +131,7 @@ function renderReport() {
       <div class="errors">${errCards}</div>
     </section>
   </div>`;
-  mountBoards(view);
+  mountBoards(el);
 }
 
 /* -------------------------------------------------------------- repertoire */
@@ -254,21 +256,23 @@ view.addEventListener("click", async (ev) => {
 /* ------------------------------------------------------------------ router */
 function route() {
   const h = location.hash.replace("#", "") || "report";
-  const [tab, arg] = h.startsWith("x") && (h === "x" || h.startsWith("x-")) ? ["explore", h.slice(2)] : h.split("/");
+  const [tab, arg, sub] = h.startsWith("x") && (h === "x" || h.startsWith("x-")) ? ["explore", h.slice(2)] : h.split("/");
   keyHandler = null;
   clearNode(tab === "game" ? "review" : tab === "x" || tab.startsWith("x-") ? "explore" : tab);
   leaveHandler?.(); leaveHandler = null;
-  const t = tab === "game" ? "games" : tab;
+  if (tab !== "explore" && tab !== "review") clearReturnPoint();
+  const t = tab === "game" ? "games" : tab === "review" ? (returnPoint()?.opts?.back === "#train" ? "train" : "games") : tab;
   document.querySelectorAll(".tabs a").forEach((a) => a.toggleAttribute("aria-current", false));
   const cur = document.querySelector(`.tabs a[data-tab="${t}"]`) || document.querySelector('.tabs a[data-tab="report"]');
   cur.setAttribute("aria-current", "page");
-  if (tab === "game" && arg) renderReview(view, ctx(), arg);
+  if (tab === "game" && arg) renderReview(view, ctx(), arg, sub);
+  else if (tab === "review") renderSavedReview(view, ctx());
   else if (cur.dataset.tab === "train") renderTrain(view, ctx());
   else if (cur.dataset.tab === "explore") renderExplore(view, ctx(), arg ? arg.split("-").filter(Boolean) : []);
   else if (cur.dataset.tab === "games") renderGames(view, ctx());
   else if (cur.dataset.tab === "play") renderPlay(view, ctx());
   else if (cur.dataset.tab === "decide") loadBook().then(renderDecide);
-  else renderReport();
+  else renderDashboard(view, ctx(), archiveReport);
   window.scrollTo(0, 0);
 }
 

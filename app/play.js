@@ -14,15 +14,16 @@ const ls = { get: (k, d = null) => { try { return JSON.parse(localStorage.getIte
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* */ } },
   del: (k) => { try { localStorage.removeItem(k); } catch { /* */ } } };
 const token = () => ls.get(TOK)?.access_token || null;
+export const lichessToken = token;
 const redirectUri = () => location.origin + location.pathname;
 
 // ------------------------------------------------------------------ OAuth (PKCE)
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-async function signIn() {
+export async function signIn() {
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
   const state = b64url(crypto.getRandomValues(new Uint8Array(12)));
-  ls.set(PKCE, { verifier, state });
+  ls.set(PKCE, { verifier, state, back: location.hash || "#play" });
   const q = new URLSearchParams({ response_type: "code", client_id: CLIENT_ID, redirect_uri: redirectUri(), code_challenge_method: "S256",
     code_challenge: challenge, scope: "board:play", state });
   location.href = `${LI}/oauth?${q}`;
@@ -32,7 +33,7 @@ export async function handleOAuthReturn() {
   const q = new URLSearchParams(location.search);
   if (!q.has("code") && !q.has("error")) return;
   const saved = ls.get(PKCE);
-  history.replaceState(null, "", location.pathname + "#play");
+  history.replaceState(null, "", location.pathname + (saved?.back || "#play"));
   if (!q.has("code") || !saved || q.get("state") !== saved.state) return;
   try {
     const r = await fetch(`${LI}/api/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -270,5 +271,5 @@ function openGame(view, ctx, id, me, A) {
       log("play-start", { game: id, color: G.color, speed: o.speed, rated: o.rated });
       onState(o.state);
     } else if (o.type === "gameState") onState(o);
-  }, A.abort.signal).catch(() => { if (G.status === "started") $("#pl-status").innerHTML = `<span class="small">Lost the connection to the game. <a href="https://lichess.org/${esc(id)}" target="_blank" rel="noopener">Open it on Lichess</a>.</span>`; });
+  }, A.abort.signal).catch(() => { if (G.status === "started") $("#pl-status").innerHTML = `<span class="small">Lost the connection to the game. <a href="https://lichess.org/${esc(id)}${G.color === "black" ? "/black" : ""}" target="_blank" rel="noopener">Open it on Lichess</a>.</span>`; });
 }

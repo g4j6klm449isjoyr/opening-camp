@@ -1,15 +1,14 @@
 // Games tab: list of reviewed games, and the review screen for one game.
 import { Chessground } from "./vendor/chessground.min.js";
 import { Chess } from "./vendor/chess.js";
-import { checkPlan, moveLabel } from "./plan.js";
-import { loadBook, gameplanSteps } from "./book.js";
+import { moveLabel } from "./plan.js";
+import { loadBook } from "./book.js";
 import { addEvalBar } from "./evalbar.js";
 import { setNode } from "./note.js";
-import { getEngine } from "./engine.js";
+import { USER, wp, fromLichess, resultOf, losses, planVerdict, analysedHere, analyseHere as analyseGame, loadGames } from "./stats.js";
+import { signIn } from "./play.js";
 
-const USER = "hawkmelee";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const wp = (cp) => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
 const day = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 const RESULT = { win: "Win", loss: "Loss", draw: "Draw" };
 
@@ -19,87 +18,52 @@ async function getJSON(url, opts) {
   return r.json();
 }
 
-// Convert a Lichess game export into the review shape (engine data only if Lichess analysed it).
-function fromLichess(g) {
-  const white = g.players.white.user?.id === USER;
-  const moves = (g.moves || "").split(" ").filter(Boolean);
-  let evals = null;
-  if (g.analysis?.length) {
-    evals = [20, ...g.analysis.map((a) => (a.mate != null ? (a.mate > 0 ? 1000 : -1000) : a.eval))];
-  }
-  return {
-    id: g.id, createdAt: g.createdAt, speed: g.speed, clock: g.clock, status: g.status, winner: g.winner,
-    userColor: white ? "white" : "black",
-    white: { name: g.players.white.user?.name || "?", rating: g.players.white.rating },
-    black: { name: g.players.black.user?.name || "?", rating: g.players.black.rating },
-    opening: g.opening || {}, moves, evals, best: null, source: "lichess",
-  };
-}
-
-function resultOf(r) {
-  return !r.winner ? "draw" : r.winner === r.userColor ? "win" : "loss";
-}
-
-// Per-ply loss in winning chance for the side that moved.
-function losses(r) {
-  if (!r.evals) return [];
-  return r.moves.map((_, i) => {
-    const sign = i % 2 === 0 ? 1 : -1;
-    const loss = Math.max(0, wp(sign * r.evals[i]) - wp(sign * r.evals[i + 1]));
-    return { ply: i, loss, kind: loss >= 15 ? "blunder" : loss >= 10 ? "mistake" : loss >= 5 ? "inaccuracy" : null };
-  });
-}
-
 /* ------------------------------------------------------------------- list */
 export async function renderGames(view, ctx) {
   view.innerHTML = `<div class="wrap"><section><h1>Game reviews</h1><p class="lede">Loading…</p></section></div>`;
-  let index = [];
-  try { index = await getJSON("data/reviews/index.json", { cache: "no-cache" }); } catch { /* none yet */ }
-  let latest = null;
+  const { games, live, why } = await loadGames(ctx.plan, { max: 100 });
+  let current = null;
   if (!window.OC_ARTIFACT) try {
     const g = await getJSON(`https://lichess.org/api/user/${USER}/current-game?moves=true&opening=true`, { headers: { Accept: "application/json" } });
-    if (g?.id && !index.some((s) => s.id === g.id)) latest = g;
+    if (g?.id && (g.status === "started" || g.status === "created" || !games.some((s) => s.id === g.id))) current = g;
   } catch { /* offline: list still works */ }
 
-  await loadBook();
-  const checked = index.map((s) => ({ s, p: { ...checkPlan(s.moves, s.userColor, ctx.plan), ...gameplanSteps(s.moves, s.userColor, ctx.plan) } }));
-  const recent = checked.slice(0, 20);
-  const onPlan = recent.filter((x) => !x.p.firstOff).length;
+  const recent = games.slice(0, 20);
+  const onPlan = recent.filter((x) => x.onPlan).length;
 
-  const card = ({ s, p }) => {
-    const res = s.result;
-    const verdict = p.firstOff
-      ? `<span class="pv off">Off plan at ${esc(moveLabel(p.firstOff.ply, p.firstOff.san))}</span>`
+  const card = (s) => {
+    const verdict = s.firstOff
+      ? `<span class="pv off">Off plan at ${esc(moveLabel(s.firstOff.ply, s.firstOff.san))}</span>`
       : `<span class="pv on">On plan</span>`;
     return `<a class="gcard" href="#game/${esc(s.id)}">
-      <span class="res ${res}">${RESULT[res][0]}</span>
+      <span class="res ${s.result}">${RESULT[s.result][0]}</span>
       <span class="gmain"><b>vs ${esc(s.opp)}</b> <span class="small">${esc(s.oppRating ?? "")}</span><br>
-        <span class="small">${esc(p.system.name)} · ${esc(s.speed)} · ${day(s.createdAt)}</span></span>
+        <span class="small">${esc(s.system)} · ${esc(s.speed)} · ${day(s.createdAt)}${s.engine ? "" : " · engine review pending"}</span></span>
       ${verdict}</a>`;
   };
 
-  const live = latest ? (() => {
-    const playing = latest.status === "started" || latest.status === "created";
-    const opp = latest.players.white.user?.id === USER ? latest.players.black : latest.players.white;
+  const live1 = current ? (() => {
+    const playing = current.status === "started" || current.status === "created";
+    const opp = current.players.white.user?.id === USER ? current.players.black : current.players.white;
     return `<div class="pending">
       <div><b>${playing ? "Game in progress" : "Just played"}</b> vs ${esc(opp.user?.name || "?")}<br>
-      <span class="small">${playing ? "Finish the game, then come back. Nothing is shown during play." : "The sim PC adds the full engine review within about 5 minutes. The plan check is ready now."}</span></div>
-      ${playing ? "" : `<a class="btn" href="#game/${esc(latest.id)}">Review now</a>`}</div>`;
+      <span class="small">${playing ? "Finish the game, then come back. Nothing is shown during play." : "The plan check is ready now; the sim PC adds its engine review within about 5 minutes."}</span></div>
+      ${playing ? "" : `<a class="btn" href="#game/${esc(current.id)}">Review now</a>`}</div>`;
   })() : "";
 
   view.innerHTML = `<div class="wrap">
     <section>
       <h1>Game reviews</h1>
-      <p class="lede">Play on Lichess as usual. The sim PC picks up each finished game and checks it against your gameplan and Stockfish.</p>
-      ${index.length ? `<div class="figs">
-        <div><div class="fig-n">${onPlan}/${recent.length}</div><div class="fig-l">recent games on plan</div></div>
-        <div><div class="fig-n">${index.length}</div><div class="fig-l">games reviewed</div></div></div>` : ""}
-      ${live}
-      ${window.OC_ARTIFACT ? `<p class="small">This copy can't reach Lichess. For your newest games and pasting game links, use the <a href="https://g4j6klm449isjoyr.github.io/opening-camp/app/#games">full app</a>.</p>` : ""}
+      <p class="lede">Play on Lichess as usual. Every game is checked against your gameplan as soon as it ends; Stockfish reviews follow from the sim PC.</p>
+      ${games.length ? `<div class="figs">
+        <div><div class="fig-n">${onPlan}/${recent.length}</div><div class="fig-l">last ${recent.length} games on plan</div></div>
+        <div><div class="fig-n">${games.filter((g) => g.engine).length}</div><div class="fig-l">engine-reviewed</div></div></div>` : ""}
+      ${live1}
+      ${connectNote(live, why)}
       <form class="paste" id="paste" ${window.OC_ARTIFACT ? "hidden" : ""}><label for="paste-in" class="small">Review any Lichess game</label>
         <div><input id="paste-in" inputmode="url" placeholder="Paste a game link or ID" autocomplete="off"><button class="btn">Open</button></div></form>
     </section>
-    <section><div class="glist">${checked.map(card).join("") || `<p class="lede">No reviews yet. They appear here after your next game.</p>`}</div></section>
+    <section><div class="glist">${games.map(card).join("") || `<p class="lede">No games yet. They appear here after your next game.</p>`}</div></section>
   </div>`;
 
   view.querySelector("#paste").addEventListener("submit", (e) => {
@@ -107,10 +71,33 @@ export async function renderGames(view, ctx) {
     const m = view.querySelector("#paste-in").value.trim().match(/(?:lichess\.org\/)?([A-Za-z0-9]{8})/);
     if (m) location.hash = `game/${m[1]}`;
   });
+  view.querySelector("#li-connect")?.addEventListener("click", signIn);
+}
+
+// Shown when the list had to fall back to the sim PC's reviews only.
+export function connectNote(live, why) {
+  if (live) return "";
+  if (why === "artifact") return `<p class="small">This copy can't reach Lichess, so it shows the sim PC's reviews only. For every game as you play it, use the <a href="https://g4j6klm449isjoyr.github.io/opening-camp/app/#report">full app</a>.</p>`;
+  if (why === "offline") return `<p class="small">Lichess didn't answer, so this shows the sim PC's reviews only.</p>`;
+  return `<div class="pending"><div><b>Connect Lichess to see every game as you play it</b><br>
+    <span class="small">Without it, only games the sim PC has reviewed appear here.${why === "expired" ? " Your Lichess connection expired." : ""}</span></div>
+    <button class="btn" id="li-connect">Connect Lichess</button></div>`;
 }
 
 /* ----------------------------------------------------------------- review */
-export async function renderReview(view, ctx, id) {
+// Where "Explore this position" was pressed, so Explore can offer a way back.
+const RET = "oc.return.v1";
+export function returnPoint() { try { return JSON.parse(sessionStorage.getItem(RET)); } catch { return null; } }
+export function clearReturnPoint() { try { sessionStorage.removeItem(RET); } catch { /* */ } }
+
+// #review: reopen the last review you left for Explore (practice games have no link of their own)
+export function renderSavedReview(view, ctx) {
+  const rp = returnPoint();
+  if (!rp?.r) { location.replace("#games"); return; }
+  renderReviewData(view, ctx, rp.r, { ...rp.opts, ply: rp.ply });
+}
+
+export async function renderReview(view, ctx, id, ply) {
   view.innerHTML = `<div class="wrap"><section><p class="lede">Loading game…</p></section></div>`;
   let r;
   try { r = await getJSON(`data/reviews/${id}.json`, { cache: "no-cache" }); }
@@ -123,36 +110,16 @@ export async function renderReview(view, ctx, id) {
     }
   }
   if (!r.evals && r.moves.length && r.status !== "started" && r.status !== "created") r = await analyseHere(view, r);
-  if (r) renderReviewData(view, ctx, r);
+  if (r) renderReviewData(view, ctx, r, { ply: ply == null || ply === "" ? undefined : +ply });
 }
 
 // No engine data yet (sim PC not done, Lichess didn't analyse): run Stockfish here, once per game.
 async function analyseHere(view, r) {
-  const KEY = "oc.analysed.v1";
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* */ }
-  if (saved[r.id]) return { ...r, ...saved[r.id] };
-  const g = new Chess(), fens = [g.fen()];
-  for (const san of r.moves) { g.move(san); fens.push(g.fen()); }
-  view.innerHTML = `<div class="wrap"><section><h1>Analysing the game</h1><p class="lede">Stockfish is checking every move on this device: <b id="an-n">0</b> of ${fens.length} positions.</p></section></div>`;
-  const evals = [], best = [];
-  const eng = getEngine();
-  for (let i = 0; i < fens.length; i++) {
-    const a = await eng.analyse(fens[i], 10);
-    evals.push(i % 2 === 0 ? a.cp : -a.cp);
-    let san = null;
-    try { if (a.best && a.best !== "(none)") san = new Chess(fens[i]).move({ from: a.best.slice(0, 2), to: a.best.slice(2, 4), promotion: a.best[4] || "q" }).san; } catch { /* */ }
-    best.push(san);
-    const n = view.querySelector("#an-n");
-    if (!n) return null;   // the user left this screen
-    n.textContent = i + 1;
-  }
-  const add = { evals, best: best.slice(0, r.moves.length), depth: 10 };
-  saved[r.id] = add;
-  const ids = Object.keys(saved);
-  if (ids.length > 30) delete saved[ids[0]];
-  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* */ }
-  return { ...r, ...add };
+  const saved = analysedHere(r.id);
+  if (saved) return { ...r, ...saved };
+  view.innerHTML = `<div class="wrap"><section><h1>Analysing the game</h1><p class="lede">Stockfish is checking every move on this device: <b id="an-n">0</b> of ${r.moves.length + 1} positions.</p></section></div>`;
+  const add = await analyseGame(r, (i) => { const n = view.querySelector("#an-n"); if (!n) return false; n.textContent = i; });
+  return add ? { ...r, ...add } : null;
 }
 
 // A practice game in a secondary opening: the "plan" is its start line.
@@ -162,7 +129,7 @@ function secPlan(moves, op) {
   while (n < line.length && moves[n] === line[n]) n++;
   const mineOff = n < line.length && n < moves.length && (n % 2 === 0) === (op.color === "white");
   const steps = line.slice(0, n).map((san, ply) => ({ ply, san, kind: "plan", note: "" }));
-  if (mineOff) steps.push({ ply: n, san: moves[n], kind: "off", note: `The ${op.name} line plays ${line[n]} here` });
+  if (mineOff) steps.push({ ply: n, san: moves[n], kind: "off", note: `The ${op.name} line plays ${line[n]} here`, expect: { moves: [line[n]] } });
   return { steps, firstOff: null, reached: line.slice(0, n), missing: line.slice(n), complete: n === line.length, completeAt: n ? n - 1 : null,
     system: { name: `${op.name} (secondary opening)`, targets: line.map((label) => ({ label })) } };
 }
@@ -176,11 +143,12 @@ export async function renderReviewData(view, ctx, r, opts = {}) {
 
   const me = r.userColor, opp = me === "white" ? r.black : r.white;
   const res = resultOf(r);
-  const p = opts.sec ? secPlan(r.moves, opts.sec) : { ...checkPlan(r.moves, me, ctx.plan), ...gameplanSteps(r.moves, me, ctx.plan) };
-  const L = losses(r);
-  // A deviation Stockfish rates as its own top move (or costs < 2 points) is noted, not punished.
-  p.steps.forEach((st) => { if (st.kind === "off" && (r.best?.[st.ply] === st.san || (L[st.ply] && L[st.ply].loss < 2))) { st.kind = "ok"; st.note += " — but your move was just as good by Stockfish"; } });
-  p.firstOff = p.steps.find((st) => st.kind === "off") ? (({ ply, san, note }) => ({ ply, san, note }))(p.steps.find((st) => st.kind === "off")) : null;
+  const { p, L } = opts.sec ? { p: secPlan(r.moves, opts.sec), L: losses(r) } : planVerdict(r, ctx.plan);
+  if (opts.sec) {
+    p.steps.forEach((st) => { if (st.kind === "off" && (r.best?.[st.ply] === st.san || (L[st.ply] && L[st.ply].loss < 2))) { st.kind = "ok"; st.note += " — but your move was just as good by Stockfish"; } });
+    const off = p.steps.find((st) => st.kind === "off");
+    p.firstOff = off ? { ply: off.ply, san: off.san, note: off.note } : null;
+  }
   const mine = (i) => (i % 2 === 0) === (me === "white");
   const myErrors = L.filter((x) => x.kind && mine(x.ply) && x.kind !== "inaccuracy");
   const end12 = Math.min(24, r.moves.length);
@@ -197,9 +165,23 @@ export async function renderReviewData(view, ctx, r, opts = {}) {
     try { const m = new Chess(fens[i]).move(san); return m.from + m.to; } catch { return null; }
   });
 
+  // the plan's move(s) at each off-plan step, as arrows
+  const planMv = {};
+  p.steps.forEach((st) => {
+    if (st.kind !== "off" || !st.expect?.moves?.length) return;
+    const ms = st.expect.moves.map((san) => { try { return new Chess(fens[st.ply]).move(san); } catch { return null; } }).filter(Boolean);
+    if (ms.length) planMv[st.ply] = ms;
+  });
+  const offMv = p.firstOff && planMv[p.firstOff.ply];
+  const arrow = (from, to, brush, w = 8) => ({ orig: from, dest: to, brush, modifiers: { lineWidth: w } });
+  const compare = offMv ? `<div class="offcmp">
+      <button class="offfig bad" data-cmp="you"><div class="board" id="cmp-you"></div><span>✗ You played <b>${esc(p.firstOff.san)}</b></span></button>
+      <button class="offfig good" data-cmp="plan"><div class="board" id="cmp-plan"></div><span>✓ Plan: <b>${esc(offMv.map((m) => m.san).join(" or "))}</b></span></button>
+    </div>` : "";
+
   const verdict = p.firstOff
     ? `<div class="verdict off"><b>Left the plan at ${esc(moveLabel(p.firstOff.ply, p.firstOff.san))}</b>
-        <span>${esc(p.firstOff.note)}.${offCost != null ? ` Stockfish: ${offCost < 5 ? "playable, but not the plan" : `cost ${offCost.toFixed(0)} points of winning chance`}.` : ""}</span></div>`
+        <span>${esc(p.firstOff.note)}.${offCost != null ? ` Stockfish: ${offCost < 5 ? "playable, but not the plan" : `cost ${offCost.toFixed(0)} points of winning chance`}.` : ""}</span></div>${compare}`
     : `<div class="verdict on"><b>${p.complete ? "Setup completed on plan" : "Stayed on plan"}</b>
         <span>${p.complete ? `All ${p.system.targets.length} setup moves in place by ${esc(moveLabel(p.completeAt, r.moves[p.completeAt]))}.` : "No off-plan moves in the first 12."}</span></div>`;
 
@@ -207,7 +189,7 @@ export async function renderReviewData(view, ctx, r, opts = {}) {
     <section class="rv-head">
       <a href="${opts.back || "#games"}" class="small">← ${opts.backLabel || "All games"}</a>
       <h1>${r.speed === "practice" ? `Practice game as ${me === "white" ? "White" : "Black"}` : `${RESULT[res]} vs ${esc(opp.name)} <span class="small">${esc(opp.rating ?? "")}</span>`}</h1>
-      <p class="lede">${esc(me === "white" ? "White" : "Black")} · ${esc(r.speed || "")} · ${day(r.createdAt)} · ${esc(r.opening?.name || "")} · ${r.id ? `<a href="https://lichess.org/${esc(r.id)}" target="_blank" rel="noopener">Lichess</a>` : "practice game"}</p>
+      <p class="lede">${esc(me === "white" ? "White" : "Black")} · ${esc(r.speed || "")} · ${day(r.createdAt)} · ${esc(r.opening?.name || "")} · ${r.id ? `<a href="https://lichess.org/${esc(r.id)}${me === "black" ? "/black" : ""}" target="_blank" rel="noopener">Lichess</a>` : "practice game"}</p>
     </section>
     <section class="rv">
       <div class="rv-board">
@@ -236,13 +218,27 @@ export async function renderReviewData(view, ctx, r, opts = {}) {
   const bar = addEvalBar(view.querySelector("#rv-board"), me);
   const cg = Chessground(view.querySelector("#rv-board"), { orientation: me, viewOnly: true, coordinates: true, drawable: { enabled: false } });
   const cap = view.querySelector("#rv-cap");
-  let cur = Math.min(p.firstOff ? p.firstOff.ply + 1 : r.moves.length, r.moves.length);
+  let cur = Math.min(Number.isInteger(opts.ply) ? opts.ply : p.firstOff ? p.firstOff.ply : r.moves.length, r.moves.length);
+
+  // side-by-side: the position where you left the plan, your move vs the plan's
+  if (offMv) {
+    const pos = fens[p.firstOff.ply].split(" ")[0], u = uci[p.firstOff.ply];
+    const mini = (sel, shapes) => Chessground(view.querySelector(sel), { fen: pos, orientation: me, viewOnly: true, coordinates: false,
+      drawable: { enabled: false, autoShapes: shapes } });
+    mini("#cmp-you", [arrow(u.slice(0, 2), u.slice(2), "red", 18)]);
+    mini("#cmp-plan", offMv.map((m) => arrow(m.from, m.to, "green", 18)));
+  }
 
   function show(i) {
     cur = Math.max(0, Math.min(r.moves.length, i));
     const shapes = [];
     const nextMine = cur < r.moves.length && mine(cur);
-    if (nextMine && L[cur]?.kind && bestUci[cur]) {
+    const offHere = nextMine && planMv[cur];
+    if (offHere) {
+      shapes.push(arrow(uci[cur].slice(0, 2), uci[cur].slice(2), "red"));
+      planMv[cur].forEach((m) => shapes.push(arrow(m.from, m.to, "green")));
+      if (bestUci[cur] && L[cur]?.kind && !planMv[cur].some((m) => m.from + m.to === bestUci[cur])) shapes.push({ orig: bestUci[cur].slice(0, 2), dest: bestUci[cur].slice(2), brush: "blue" });
+    } else if (nextMine && L[cur]?.kind && bestUci[cur]) {
       shapes.push({ orig: uci[cur].slice(0, 2), dest: uci[cur].slice(2), brush: "red" });
       shapes.push({ orig: bestUci[cur].slice(0, 2), dest: bestUci[cur].slice(2), brush: "green" });
     }
@@ -255,9 +251,12 @@ export async function renderReviewData(view, ctx, r, opts = {}) {
     if (step?.kind === "off") text += ` — off plan: ${step.note}`;
     else if (step?.note?.startsWith("decision")) text += ` — ${step.note}`;
     else if (step?.kind === "plan") text += " — plan move";
-    if (shapes.length) text += `. Next you played ${r.moves[cur]} (red); Stockfish prefers ${r.best[cur]} (green).`;
+    if (offHere) text += `. Next you left the plan with ${r.moves[cur]} (red); the plan is ${planMv[cur].map((m) => m.san).join(" or ")} (green)${shapes.some((s) => s.brush === "blue") ? `; Stockfish prefers ${r.best[cur]} (blue)` : ""}.`;
+    else if (shapes.length) text += `. Next you played ${r.moves[cur]} (red); Stockfish prefers ${r.best[cur]} (green).`;
     cap.textContent = text;
     drawMarker();
+    // a Lichess game's link keeps the move you're on, so the browser's Back from Explore lands here
+    if (r.id && !opts.back && location.hash.startsWith(`#game/${r.id}`)) { try { history.replaceState(null, "", `#game/${r.id}/${cur}`); } catch { /* */ } }
   }
 
   const fig = view.querySelector("#evalfig");
@@ -285,7 +284,15 @@ export async function renderReviewData(view, ctx, r, opts = {}) {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.ply) show(+b.dataset.ply);
-    else if (b.id === "rv-explore") location.hash = "x" + uci.slice(0, cur).map((u) => "-" + u).join("") + "-" + me[0];
+    else if (b.dataset.cmp) show(p.firstOff.ply);
+    else if (b.id === "rv-explore") {
+      const at = cur ? moveLabel(cur - 1, r.moves[cur - 1]) : "the start";
+      const href = r.id && !opts.back ? `#game/${r.id}/${cur}` : "#review";
+      const { ply: _p, ...keep } = opts;
+      try { sessionStorage.setItem(RET, JSON.stringify({ href, label: `${r.speed === "practice" ? "practice review" : "game review"} at ${at}`, r, opts: keep, ply: cur })); } catch { /* */ }
+      if (href === "#review") { try { history.replaceState(null, "", "#review"); } catch { /* */ } }
+      location.hash = "x" + uci.slice(0, cur).map((u) => "-" + u).join("") + "-" + me[0];
+    }
     else if (b.dataset.go) show({ first: 0, prev: cur - 1, next: cur + 1, last: r.moves.length }[b.dataset.go]);
   });
   ctx.onKey((e) => { if (e.key === "ArrowLeft") show(cur - 1); if (e.key === "ArrowRight") show(cur + 1); });
