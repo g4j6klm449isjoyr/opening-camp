@@ -156,7 +156,7 @@ function draw(view, ctx, { games, raw, live, why }, archive) {
       </div>
       <div>
         <h2>Where you leave it</h2>
-        <p class="lede">Your first off-plan move in each of ${lastTxt}. Tap one to open the latest game where it happened.</p>
+        <p class="lede">Your first off-plan move in each of ${lastTxt}. Tap one to open the latest game where it happened, or <a href="#drill">drill them</a>.</p>
         ${offRows.length ? hbars(offRows, Math.max(...offRows.map((r) => r.value))) : (last.length ? `<p class="lede"><b>Never.</b> Every one of ${lastTxt} followed the plan.</p>` : `<p class="lede">No games yet.</p>`)}
       </div>
     </section>

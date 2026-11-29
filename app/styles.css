@@ -309,3 +309,8 @@ tr.tot td{border-top:1.5px solid var(--line)}
 .cg-wrap coords.ranks coord{flex:1 1 0;transform:none;text-align:right;padding:.7cqw .8cqw 0 0}
 .cg-wrap coords.files{left:0;bottom:0;width:100%;height:12.5%;align-items:flex-end;text-transform:none}
 .cg-wrap coords.files coord{flex:1 1 0;text-align:left;padding:0 0 .6cqw .8cqw}
+/* drill */
+.drill-cta{display:inline-flex;align-items:center;width:fit-content;text-decoration:none;margin:6px 0 4px}
+.dr-ask{font:800 22px/1.15 "Inter Tight",sans-serif}
+.tagnew{display:inline-block;width:fit-content;font-size:12px;font-weight:700;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}

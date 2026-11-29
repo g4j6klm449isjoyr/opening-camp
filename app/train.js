@@ -12,6 +12,7 @@ import { log, logText } from "./log.js";
 import { setNode, notesText } from "./note.js";
 import { addEvalBar } from "./evalbar.js";
 import { renderReviewData } from "./games.js";
+import { recordMiss, drillDueHint } from "./drill.js";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const wp = (cp) => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
@@ -30,6 +31,7 @@ export async function renderTrain(view, ctx) {
   view.innerHTML = `<div class="wrap">
     <section class="tr-head">
       <h1>Practice your sequences</h1>
+      <a class="btn drill-cta" href="#drill">Drill my mistakes${(() => { const n = drillDueHint(); return n ? ` · ${n} due` : ""; })()} →</a>
       <p class="lede">Your opponent plays what real Lichess players rated around <b>${bench}</b> play here (your blitz ${rating} + 200), then Stockfish at about ${bench}. This updates as your rating moves, in 50-point steps.</p>
       <div class="tr-opts">
         <div class="seg" role="group" aria-label="Your colour">
@@ -149,6 +151,12 @@ export async function renderTrain(view, ctx) {
     S.busy = true;
     sync();
 
+    // positions you get wrong go to Drill
+    const miss = (m) => {
+      const c = new Chess(), path = before.map((s) => { const x = c.move(s); return x.from + x.to + (x.promotion || ""); });
+      recordMiss({ ...m, fen: fenAt(before), color: S.color, played: mv.san, ply, path, prev: path.at(-1) || null,
+        prevFen: ply ? fenAt(before.slice(0, -1)) : null, system: S.op ? S.op.name : "My repertoire" });
+    };
     // gameplan verdict (instant)
     let planFb = null;
     if (exp) {
@@ -161,6 +169,7 @@ export async function renderTrain(view, ctx) {
             : exp.kind === "line" ? `The ${esc(S.op.name)} line plays <b>${esc(exp.moves[0])}</b> here.`
             : `The sequence says <b>${esc(exp.moves.join(" or "))}</b>.` };
         S.fb.push(planFb); renderFb();
+        miss({ type: "plan", answers: exp.moves, note: planFb.html.replace(/<[^>]+>/g, "").replace(/\.$/, "") });
       }
     }
     // engine verdict
@@ -175,6 +184,7 @@ export async function renderTrain(view, ctx) {
       const b = S.best[ply];
       let bestSan = b;
       try { bestSan = new Chess(fenAt(before)).move({ from: b.slice(0, 2), to: b.slice(2, 4), promotion: b[4] || "q" }).san; } catch { /* */ }
+      if (kind !== "inaccuracy" && bestSan && bestSan !== b) miss({ type: "engine", answers: [bestSan], cost: loss, kind });
       S.fb.push({ kind, title: `${kind[0].toUpperCase() + kind.slice(1)}: ${moveLabel(ply, mv.san)}`, html: `Costs ${loss.toFixed(0)} points of winning chance. Stockfish plays <b>${esc(bestSan)}</b>.` });
       renderFb();
     } else if (!planFb && exp) {
