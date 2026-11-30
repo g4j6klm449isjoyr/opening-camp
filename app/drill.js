@@ -117,13 +117,14 @@ export async function renderDrill(view, ctx) {
     </section>
     <section class="rv tr">
       <div class="rv-board"><div class="board" id="dr-board"></div>
-        <div class="nav"><button class="btn ghost" id="dr-hint">Hint</button><button class="btn ghost" id="dr-show">Show me</button><button class="btn" id="dr-next" disabled>Next</button></div>
+        <div class="nav"><button class="btn ghost" id="dr-back" aria-label="Back">◀</button><button class="btn ghost" id="dr-hint">Hint</button><button class="btn ghost" id="dr-show">Show me</button><button class="btn ghost" id="dr-fwd" aria-label="Forward">▶</button><button class="btn" id="dr-next" style="grid-column:1/-1" disabled>Next</button></div>
+        <div class="moves dr-line" id="dr-line"></div>
         <p class="cap" id="dr-prog"></p>
       </div>
       <div class="rv-side"><div class="pcard" id="dr-q"></div><div id="dr-fb" class="fb-list"></div></div>
     </section></div>`;
   const $ = (s) => view.querySelector(s);
-  S.cg = Chessground($("#dr-board"), { coordinates: true, movable: { free: false, showDests: true, events: { after: (o, d) => answer(o, d) } },
+  S.cg = Chessground($("#dr-board"), { coordinates: true, movable: { free: false, showDests: true, events: { after: (o, d) => onMove(o, d) } },
     premovable: { enabled: false }, drawable: { enabled: true }, animation: { duration: 250 } });
 
   function showCounts() {
@@ -149,7 +150,7 @@ export async function renderDrill(view, ctx) {
 
   function show() {
     const it = S.item = S.queue[S.i];
-    S.answered = false; S.hinted = false;
+    S.answered = false; S.hinted = false; S.checking = false;
     $("#dr-hint").disabled = false; $("#dr-show").disabled = false; $("#dr-next").disabled = true; $("#dr-next").textContent = "Next";
     $("#dr-fb").innerHTML = "";
     const ply = it.src.ply;
@@ -163,16 +164,90 @@ export async function renderDrill(view, ctx) {
     $("#dr-prog").textContent = `Position ${S.i + 1} of ${S.queue.length}`;
     setNode({ view: "drill", color: it.color, sans: null, fen: it.fen, game: it.src.game || null });
 
-    const c = new Chess(it.fen);
-    const dests = new Map();
-    for (const m of c.moves({ verbose: true })) dests.set(m.from, [...(dests.get(m.from) || []), m.to]);
-    const ready = () => S.cg.set({ fen: it.fen.split(" ")[0], orientation: it.color, turnColor: it.color, check: c.inCheck(),
-      lastMove: it.prev ? [it.prev.slice(0, 2), it.prev.slice(2, 4)] : undefined, movable: { color: it.color, dests }, drawable: { autoShapes: [] } });
+    buildTree(it);
+    S.shapes = [];
     // replay the opponent's last move so the position feels like the game
+    const pre = T.nodes[T.drill].parent;
+    if (pre != null) {
+      go(pre, false);
+      setTimeout(() => { if (S.item === it && T.cur === pre) go(T.drill, true); }, 350);
+    } else go(T.drill, false);
+  }
+
+  /* the move tree: the game up to the drill position, then whatever you play from any position */
+  const T = { nodes: [], cur: 0, drill: 0 };
+  const same = (a, b) => a.split(" ").slice(0, 4).join(" ") === b.split(" ").slice(0, 4).join(" ");
+  function addNode(parent, fen, san, uci) {
+    const n = { fen, san, uci, parent, kids: [], sel: 0, ply: parent == null ? +(fen.split(" ")[5] || 1) * 2 - (fen.split(" ")[1] === "w" ? 2 : 1) : T.nodes[parent].ply + 1 };
+    T.nodes.push(n);
+    const id = T.nodes.length - 1;
+    if (parent != null) { T.nodes[parent].kids.push(id); T.nodes[parent].sel = T.nodes[parent].kids.length - 1; }
+    return id;
+  }
+  function buildTree(it) {
+    T.nodes = [];
+    const path = it.src.path || [];
+    const c = new Chess();
+    let id = addNode(null, c.fen(), null, null), ok = path.length > 0;
+    for (const u of path) {
+      let m; try { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" }); } catch { ok = false; break; }
+      id = addNode(id, c.fen(), m.san, m.from + m.to);
+    }
+    if (ok && same(c.fen(), it.fen)) { T.drill = id; return; }
+    // no usable path: start from the move before (or the position itself)
+    T.nodes = [];
     if (it.prevFen && it.prev) {
-      S.cg.set({ fen: it.prevFen.split(" ")[0], orientation: it.color, lastMove: undefined, movable: { color: undefined }, drawable: { autoShapes: [] } });
-      setTimeout(() => { if (S.item === it) { S.cg.move(it.prev.slice(0, 2), it.prev.slice(2, 4)); setTimeout(() => S.item === it && ready(), 260); } }, 350);
-    } else ready();
+      const root = addNode(null, it.prevFen, null, null);
+      let san = null; try { san = new Chess(it.prevFen).move({ from: it.prev.slice(0, 2), to: it.prev.slice(2, 4), promotion: it.prev[4] || "q" }).san; } catch { /* */ }
+      T.drill = addNode(root, it.fen, san, it.prev);
+    } else T.drill = addNode(null, it.fen, null, null);
+  }
+  function go(id, animate) {
+    const n = T.nodes[id];
+    if (!n) return;
+    const from = T.nodes[T.cur];
+    T.cur = id;
+    const c = new Chess(n.fen);
+    const canMove = S.item && (S.answered ? !S.checking : id === T.drill);
+    const dests = new Map();
+    if (canMove) for (const m of c.moves({ verbose: true })) dests.set(m.from, [...(dests.get(m.from) || []), m.to]);
+    const showShapes = id === T.drill || n.parent === T.drill && S.answered && T.nodes[T.drill].kids[0] === id;
+    const cfg = { orientation: S.item?.color || "white", turnColor: c.turn() === "w" ? "white" : "black", check: c.inCheck(),
+      lastMove: n.uci ? [n.uci.slice(0, 2), n.uci.slice(2, 4)] : undefined,
+      movable: { color: canMove ? (c.turn() === "w" ? "white" : "black") : undefined, dests },
+      drawable: { autoShapes: showShapes ? S.shapes : [] } };
+    if (animate && n.parent != null && from === T.nodes[n.parent] && n.uci) { S.cg.move(n.uci.slice(0, 2), n.uci.slice(2, 4)); S.cg.set({ fen: n.fen.split(" ")[0], ...cfg }); }
+    else S.cg.set({ fen: n.fen.split(" ")[0], ...cfg });
+    if (S.answered) setNode({ view: "drill", color: S.item?.color, sans: null, fen: n.fen, game: S.item?.src.game || null });
+    drawLine();
+  }
+  function step(d) {
+    const n = T.nodes[T.cur];
+    if (d < 0 && n.parent != null) go(n.parent, false);
+    if (d > 0 && n.kids.length) go(n.kids[n.sel], true);
+  }
+  // the line through the current position: back to the start, forward along the chosen moves
+  function drawLine() {
+    const ids = [];
+    for (let i = T.cur; i != null; i = T.nodes[i].parent) ids.unshift(i);
+    for (let n = T.nodes[T.cur]; n.kids.length; n = T.nodes[n.kids[n.sel]]) ids.push(n.kids[n.sel]);
+    $("#dr-line").innerHTML = ids.filter((i) => T.nodes[i].san).map((i) => {
+      const n = T.nodes[i], w = n.ply % 2 === 1, num = Math.ceil(n.ply / 2);
+      const lab = w ? `<i>${num}.</i>` : (i === ids.find((j) => T.nodes[j].san) ? `<i>${num}…</i>` : "");
+      return `<button class="mv-b${i > T.drill && !onMain(i) ? " side" : ""}${T.nodes[i].parent === T.drill ? " dr-ans" : ""}" data-n="${i}"${i === T.cur ? ' aria-current="true"' : ""}>${lab}${esc(n.san)}</button>`;
+    }).join("");
+  }
+  const onMain = (i) => { for (; i != null; i = T.nodes[i].parent) if (i === T.drill) return false; return true; };
+
+  function onMove(orig, dest) {
+    if (!S.item) return;
+    if (!S.answered) return answer(orig, dest);
+    const n = T.nodes[T.cur];
+    let m; try { m = new Chess(n.fen).move({ from: orig, to: dest, promotion: "q" }); } catch { go(T.cur, false); return; }
+    const u = m.from + m.to;
+    const k = n.kids.findIndex((j) => T.nodes[j].uci === u);
+    if (k >= 0) { n.sel = k; go(n.kids[k], false); }
+    else { const c = new Chess(n.fen); c.move({ from: orig, to: dest, promotion: "q" }); go(addNode(T.cur, c.fen(), m.san, u), false); }
   }
 
   const arrow = (from, to, brush) => ({ orig: from, dest: to, brush, modifiers: { lineWidth: 8 } });
@@ -183,9 +258,11 @@ export async function renderDrill(view, ctx) {
     if (!it || S.answered) return;
     const c = new Chess(it.fen);
     let m;
-    try { m = c.move({ from: orig, to: dest, promotion: "q" }); } catch { show(); return; }
-    S.answered = true;
+    try { m = c.move({ from: orig, to: dest, promotion: "q" }); } catch { go(T.drill, false); return; }
+    S.answered = true; S.checking = true;
     S.cg.set({ movable: { color: undefined } });
+    S.played = addNode(T.drill, c.fen(), m.san, m.from + m.to);
+    T.cur = S.played; drawLine();
     const good = answerMoves(it);
     let ok = it.answers.some((a) => clean(a) === clean(m.san)), alt = false, lossTxt = "";
     if (!ok && it.type === "engine") {
@@ -220,7 +297,9 @@ export async function renderDrill(view, ctx) {
     if (m && !ok) shapes.push(arrow(m.from, m.to, "red"));
     good.forEach((g) => shapes.push(arrow(g.from, g.to, "green")));
     if (m && ok && alt) shapes.push(arrow(m.from, m.to, "blue"));
-    S.cg.set({ drawable: { autoShapes: shapes } });
+    S.shapes = shapes; S.checking = false;
+    // the board now plays on: both sides move, ◀ ▶ walk the line
+    go(T.cur, false);
 
     const ans = esc(it.answers.join(" or "));
     const why = it.type === "plan" ? esc(it.note || `The gameplan plays ${it.answers.join(" or ")} here`)
@@ -234,7 +313,8 @@ export async function renderDrill(view, ctx) {
       <b>${!m ? `The answer: ${ans}` : ok ? (alt ? `${esc(m.san)} works too ✓` : `${esc(m.san)} ✓ Right`) : `${esc(m.san)} ✗ Not it`}</b>
       <span>${ok && !alt ? "" : why}${!ok && lossTxt ? esc(lossTxt) : ""}${alt ? ` Stockfish rates your move just as good. The answer was <b>${ans}</b>.` : ""}</span>
       <span class="small">${played} ${nextGap}</span>
-      <span class="small">${links}${explore}</span></div>`;
+      <span class="small">${links}${explore}</span>
+      <span class="small">Play on from here with either side. ◀ ▶ or the arrow keys walk through the moves, ▲ jumps back to the drill position.</span></div>`;
     S.done++;
     $("#dr-hint").disabled = true; $("#dr-show").disabled = true;
     const last = S.i >= S.queue.length - 1;
@@ -249,7 +329,7 @@ export async function renderDrill(view, ctx) {
     $("#dr-q").innerHTML = `<b class="dr-ask">${S.firstTry} of ${uniq} right first time</b>
       <span class="small">Missed positions come back tomorrow. The rest come back after 1, 3, 7, 16 and then 35 days each time you get them right.</span>
       <div><button class="btn" id="dr-again">Another round</button></div>`;
-    $("#dr-fb").innerHTML = ""; $("#dr-prog").textContent = "";
+    $("#dr-fb").innerHTML = ""; $("#dr-prog").textContent = ""; $("#dr-line").innerHTML = "";
     ["#dr-hint", "#dr-show", "#dr-next"].forEach((s) => { $(s).disabled = true; });
     S.cg.set({ drawable: { autoShapes: [] }, movable: { color: undefined } });
     S.item = null;
@@ -266,16 +346,30 @@ export async function renderDrill(view, ctx) {
     } else if (b.id === "dr-hint" && S.item && !S.answered) {
       S.hinted = true;
       const g = answerMoves(S.item)[0];
-      if (g) S.cg.set({ drawable: { autoShapes: [{ orig: g.from, brush: "yellow" }] } });
+      if (g) { S.shapes = [{ orig: g.from, brush: "yellow" }]; go(T.drill, false); }
       $("#dr-fb").innerHTML = `<div class="fb"><span class="small">Move the circled piece. (A hint counts as a miss, so it comes back sooner.)</span></div>`;
     } else if (b.id === "dr-show" && S.item && !S.answered) {
-      S.answered = true; S.cg.set({ movable: { color: undefined } });
+      S.answered = true; T.cur = T.drill;
       grade(S.item, false, null, answerMoves(S.item), false, "");
     } else if (b.id === "dr-next") {
       if (S.i >= S.queue.length - 1) finish(); else { S.i++; show(); }
     } else if (b.id === "dr-again") newRound();
+    else if (b.id === "dr-back") step(-1);
+    else if (b.id === "dr-fwd") step(1);
+    else if (b.dataset.n != null && S.item) {
+      const id = +b.dataset.n;
+      // make the clicked move the chosen one at each branch on the way
+      for (let i = id; T.nodes[i].parent != null; i = T.nodes[i].parent) { const p = T.nodes[T.nodes[i].parent]; p.sel = p.kids.indexOf(i); }
+      go(id, false);
+    }
   });
-  ctx.onKey((e) => { if ((e.key === "Enter" || e.key === "ArrowRight") && !$("#dr-next").disabled) $("#dr-next").click(); });
+  ctx.onKey((e) => {
+    if (e.key === "Enter" && !$("#dr-next").disabled) { e.preventDefault?.(); $("#dr-next").click(); }
+    else if (e.key === "ArrowLeft" && S.item) step(-1);
+    else if (e.key === "ArrowRight" && S.item) step(1);
+    else if (e.key === "ArrowUp" && S.item) go(T.drill, false);
+  });
+  if (globalThis.__ocTest) globalThis.__ocTest.drill = { onMove, T, S };
   newRound();
 }
 
