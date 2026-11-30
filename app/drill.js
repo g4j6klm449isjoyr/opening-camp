@@ -17,6 +17,7 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const day = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 const clean = (san) => String(san || "").replace(/[+#!?]/g, "");
 const DAY = 864e5, GAPS = [0, 1, 3, 7, 16, 35].map((d) => d * DAY), MASTERED = 4, ROUND = 10;
+const MAX_PLY = 24; // drill the first 12 moves
 const SRS = "oc.drill.v1", MISS = "oc.drill.practice.v1", PREF = "oc.drill.prefs.v1";
 
 const ls = {
@@ -38,6 +39,7 @@ async function buildItems(plan) {
   const items = new Map();
   const add = (it) => {
     if (!it.answers?.length || !it.fen) return;
+    if (it.src.ply == null || it.src.ply >= MAX_PLY) return; // the first 12 moves only
     const k = keyOf(it.fen, it.answers), ex = items.get(k);
     if (ex) { ex.count++; ex.cost = Math.max(ex.cost, it.cost); if (it.src.at > ex.src.at) { ex.src = it.src; ex.played = it.played; ex.prev = it.prev; } }
     else items.set(k, { ...it, key: k, count: 1 });
@@ -60,8 +62,8 @@ async function buildItems(plan) {
     if (r.evals && r.best) {
       L.forEach((x) => {
         if (!mine(x.ply) || (x.kind !== "mistake" && x.kind !== "blunder")) return;
-        // openings you no longer play: only drill their middlegame and endgame mistakes
-        if (!since && x.ply < 24) return;
+        // games before the gameplan: only mistakes made while still on the plan's moves
+        if (!since && off && x.ply >= off.ply) return;
         const best = r.best[x.ply];
         if (!best || clean(best) === clean(r.moves[x.ply]) || !fens[x.ply]) return;
         add({ type: "engine", fen: fens[x.ply], color: me, answers: [best], played: r.moves[x.ply], cost: x.loss, kind: x.kind,
@@ -107,7 +109,7 @@ export async function renderDrill(view, ctx) {
     <section class="tr-head">
       <a href="#train" class="small">← Practice</a>
       <h1>Drill your mistakes</h1>
-      <p class="lede">Positions from your own games and from Practice where you left the gameplan or Stockfish caught a mistake. Find the right move. Get it right and it comes back less often; miss it and it comes back soon.</p>
+      <p class="lede">Positions from your own games and from Practice where you left the gameplan or Stockfish caught a mistake in the first 12 moves. Find the right move. Get it right and it comes back less often; miss it and it comes back soon.</p>
       <div class="tr-opts">
         <div class="seg" role="group" aria-label="Which positions">${[["all", "All"], ["plan", "Gameplan"], ["engine", "Stockfish mistakes"]].map(([k, l]) => `<button class="btn ${p.type === k ? "" : "ghost"}" data-type="${k}">${l}</button>`).join("")}</div>
         <span class="small" id="dr-counts"></span>
